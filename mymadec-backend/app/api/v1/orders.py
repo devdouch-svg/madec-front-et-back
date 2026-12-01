@@ -4,7 +4,7 @@ import math
 from datetime import date
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_db, require_admin, require_admin_or_gest
@@ -84,8 +84,9 @@ def create_order(
     body: OrderCreate,
     db: Session = Depends(get_db),
     current_user=Depends(require_acheteur),
+    idempotency_key: Optional[str] = Header(default=None, min_length=8, max_length=64),
 ):
-    orders = order_svc.create_order(db, current_user, body)
+    orders = order_svc.create_order(db, current_user, body, idempotency_key)
     return orders
 
 @router.get("/deduction-salaire/report")

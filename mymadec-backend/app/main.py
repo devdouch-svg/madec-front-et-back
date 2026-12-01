@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from html import escape
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, status
@@ -161,7 +162,7 @@ def _frontend_redirect_url(request: Request) -> str:
     configured = settings.FRONTEND_BASE_URL.strip().rstrip("/")
     if configured:
         return configured
-    host = (request.headers.get("x-forwarded-host") or request.url.hostname or "localhost").split(",")[0].strip()
+    host = request.url.hostname or "localhost"
     # Keep localhost / 127.0.0.1 as-is; LAN IP stays so phones open the right front
     if host in ("127.0.0.1", "localhost"):
         return "http://localhost:5173"
@@ -171,7 +172,7 @@ def _frontend_redirect_url(request: Request) -> str:
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def root_landing(request: Request):
     """Splash page when someone hits the API host — then redirect to the admin front."""
-    front = _frontend_redirect_url(request)
+    front = escape(_frontend_redirect_url(request), quote=True)
     delay_sec = 1
     html = f"""<!DOCTYPE html>
 <html lang="fr">

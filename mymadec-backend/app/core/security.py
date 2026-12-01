@@ -4,11 +4,13 @@ import hashlib
 import hmac
 import secrets
 import string
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 import bcrypt as _bcrypt
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError
 
 from app.core.config import settings
 
@@ -17,12 +19,25 @@ ALGORITHM = "HS256"
 
 # ── Password helpers ──────────────────────────────────────────────────────────
 
+def _bcrypt_input(plain: str) -> bytes:
+    # bcrypt only uses 72 bytes; newer releases raise instead of truncating.
+    return plain.encode()[:72]
+
+
 def hash_password(plain: str) -> str:
-    return _bcrypt.hashpw(plain.encode(), _bcrypt.gensalt()).decode()
+    return _bcrypt.hashpw(_bcrypt_input(plain), _bcrypt.gensalt()).decode()
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return _bcrypt.checkpw(plain.encode(), hashed.encode())
+    return _bcrypt.checkpw(_bcrypt_input(plain), hashed.encode())
+
+
+# Compared against when the account does not exist, so timing does not reveal it.
+_DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
+
+
+def verify_dummy_password(plain: str) -> None:
+    verify_password(plain, _DUMMY_HASH)
 
 
 def generate_password(length: int = 12) -> str:
@@ -52,17 +67,27 @@ def create_access_token(subject: Any, extra: Optional[dict] = None) -> str:
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=ALGORITHM)
 
 
-def create_refresh_token(subject: Any) -> str:
+def create_refresh_token(subject: Any, session_id: str, jti: str) -> str:
     expire = datetime.now(timezone.utc) + timedelta(
         days=settings.REFRESH_TOKEN_EXPIRE_DAYS
     )
-    payload = {"sub": str(subject), "exp": expire, "type": "refresh"}
+    payload = {
+        "sub": str(subject), "exp": expire, "type": "refresh",
+        "sid": session_id, "jti": jti,
+    }
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=ALGORITHM)
+
+
+def new_token_id() -> str:
+    return str(uuid.uuid4())
 
 
 def decode_token(token: str) -> dict:
     """Raises JWTError on invalid/expired tokens."""
-    return jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
+    return jwt.decode(
+        token, settings.SECRET_KEY, algorithms=[ALGORITHM],
+        options={"require": ["exp", "sub"]},
+    )
 
 
 def generate_reset_token() -> str:

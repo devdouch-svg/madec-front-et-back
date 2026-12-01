@@ -92,7 +92,7 @@ class OrderStatusUpdate(BaseModel):
 class OrderBLUpdate(BaseModel):
     """Payload from ETL updating BL quantities and amount."""
     lines: List[dict]   # [{product_code, bl_quantity}]
-    bl_amount: float
+    bl_amount: float = Field(..., ge=0)
 
 
 class OrderFlagUpdate(BaseModel):

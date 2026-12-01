@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Boolean, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.types import UtcDateTime
@@ -76,6 +76,24 @@ class Order(Base):
     )
     sub_orders: Mapped[list["Order"]] = relationship(back_populates="parent_order")
     parent_order: Mapped[Optional["Order"]] = relationship(back_populates="sub_orders", remote_side="Order.id")
+
+
+class OrderRequest(Base):
+    """Remembers an Idempotency-Key so a retried checkout returns the same orders."""
+
+    __tablename__ = "order_requests"
+    __table_args__ = (
+        UniqueConstraint("user_id", "idempotency_key", name="uq_order_requests_user_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    order_ids: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=_now)
 
 
 class OrderLine(Base):

@@ -1,15 +1,22 @@
 from __future__ import annotations
 
+import hashlib
 import logging
-import random
+import uuid
 from datetime import date, datetime, timezone
 from typing import List, Optional
 
 from sqlalchemy import cast, extract, func, Date
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.exceptions import BadRequestException, ForbiddenException, NotFoundException, PlafondExceededException
-from app.models.order import Order, OrderLine, OrderStatusHistory
+from app.core.exceptions import (
+    BadRequestException,
+    ConflictException,
+    ForbiddenException,
+    NotFoundException,
+    PlafondExceededException,
+)
+from app.models.order import Order, OrderLine, OrderRequest, OrderStatusHistory
 from app.models.product import Product
 from app.models.user import User
 from app.schemas.order import OrderCreate, OrderLinePreview, OrderLineResponse, OrderResponse, OrderStatusUpdate
@@ -100,20 +107,26 @@ def notify_staff_new_order(db: Session, order: Order, buyer: User) -> None:
 
 # ── SORDER_CODE generation ────────────────────────────────────────────────────
 
-def _next_sequence(db: Session) -> int:
-    max_seq = db.query(func.count(Order.id)).scalar() or 0
-    return max_seq + 1
-
-
-def _generate_sorder_code(db: Session, psg_code: Optional[str]) -> str:
-    seq = _next_sequence(db)
+def _assign_sorder_code(db: Session, order: Order, psg_code: Optional[str]) -> None:
+    """Derive the code from the identity column: unique across concurrent workers."""
+    seq = order.id
     suffix = psg_code or "GEN"
     code = f"SMD_{seq:06d}_{suffix}"
-    # Ensure uniqueness
-    while db.query(Order).filter(Order.sorder_code == code).first():
-        seq += random.randint(1, 99)
+    # Codes issued by the former COUNT-based scheme may already use this number.
+    while db.query(Order.id).filter(Order.sorder_code == code).first():
+        seq += 100_000
         code = f"SMD_{seq:06d}_{suffix}"
-    return code
+    order.sorder_code = code
+
+
+def _lock_buyer(db: Session, user_id: int) -> None:
+    """Serialize order creation per buyer until commit (spending cap, idempotency)."""
+    (
+        db.query(User.id)
+        .with_hint(User, "WITH (UPDLOCK, HOLDLOCK)", "mssql")
+        .filter(User.id == user_id)
+        .one()
+    )
 
 
 # ── Plafond check ─────────────────────────────────────────────────────────────
@@ -252,13 +265,35 @@ def order_to_response_with_previews(db: Session, order: Order) -> OrderResponse:
     return base.model_copy(update={"line_count": len(sorted_lines), "lines": previews})
 
 
-def create_order(db: Session, user: User, data: OrderCreate) -> List[OrderResponse]:
+def create_order(
+    db: Session, user: User, data: OrderCreate, idempotency_key: Optional[str] = None
+) -> List[OrderResponse]:
     """
     Create order(s). Products spanning multiple productsalesgroup_codes are
     automatically split into sub-orders. Returns one Order per sales group.
     """
     if user.role != "acheteur":
         raise ForbiddenException("Only buyer accounts can place orders")
+
+    _lock_buyer(db, user.id)
+
+    payload_hash = hashlib.sha256(data.model_dump_json().encode()).hexdigest()
+    if idempotency_key:
+        previous = (
+            db.query(OrderRequest)
+            .filter(
+                OrderRequest.user_id == user.id,
+                OrderRequest.idempotency_key == idempotency_key,
+            )
+            .first()
+        )
+        if previous:
+            if previous.payload_hash != payload_hash:
+                raise ConflictException("Idempotency-Key already used for a different order")
+            return [
+                order_to_response(_reload_order_with_user(db, int(order_id)))
+                for order_id in previous.order_ids.split(",")
+            ]
 
     # Resolve payment mode from the user's allowed set (multi-select)
     from app.core.payment_modes import expand_payment_modes
@@ -289,12 +324,10 @@ def create_order(db: Session, user: User, data: OrderCreate) -> List[OrderRespon
         group_discount = sum(d for _, _, _, d, _ in group_lines)
         amount, fixedtax, dueamount = _calculate_amounts(group_total, chosen_mode)
 
-        sorder_code = _generate_sorder_code(db, psg_code)
-
         # No admin validation: new orders are pending → GET /sync/orders/pending → ETL.
         # Legacy "validated" remains accepted by sync for older rows only.
         order = Order(
-            sorder_code=sorder_code,
+            sorder_code=f"TMP-{uuid.uuid4().hex}",  # replaced once the id is known
             user_id=user.id,
             agence=user.agence,
             productsalesgroup_code=psg_code,
@@ -308,6 +341,7 @@ def create_order(db: Session, user: User, data: OrderCreate) -> List[OrderRespon
         )
         db.add(order)
         db.flush()  # get order.id
+        _assign_sorder_code(db, order, psg_code)
 
         for line_pos, (product, qty, price, discount, amt) in enumerate(group_lines):
             line = OrderLine(
@@ -332,6 +366,13 @@ def create_order(db: Session, user: User, data: OrderCreate) -> List[OrderRespon
         )
         created_orders.append(order)
 
+    if idempotency_key:
+        db.add(OrderRequest(
+            user_id=user.id,
+            idempotency_key=idempotency_key,
+            payload_hash=payload_hash,
+            order_ids=",".join(str(o.id) for o in created_orders),
+        ))
     db.commit()
 
     responses: List[OrderResponse] = []
@@ -499,7 +540,18 @@ def deduction_salaire_monthly_report(
     }
 
 
+def _safe_cell(value):
+    """Stop spreadsheet apps from evaluating imported text as a formula."""
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + value
+    return value
+
+
 def _order_row(o: Order) -> list:
+    return [_safe_cell(v) for v in _raw_order_row(o)]
+
+
+def _raw_order_row(o: Order) -> list:
     return [
         o.sorder_code,
         o.sorder_status,

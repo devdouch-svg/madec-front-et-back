@@ -5,6 +5,7 @@ We avoid @limiter.limit() decorators because slowapi's functools.wraps wrapper
 breaks FastAPI body-parameter injection in Python 3.13.  Closure-based
 dependencies have no such issue.
 """
+import hashlib
 import logging
 from typing import Callable
 
@@ -45,18 +46,45 @@ _storage = _build_storage()
 _window = MovingWindowRateLimiter(_storage)
 
 
+# Used when the shared storage errors, so limits never silently disappear.
+_fallback_window = MovingWindowRateLimiter(MemoryStorage())
+
+
+def _call(method: str, limit_item, identifier: str) -> bool:
+    try:
+        return getattr(_window, method)(limit_item, identifier)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Rate-limit storage failed (%s) — using in-memory fallback", exc)
+        return getattr(_fallback_window, method)(limit_item, identifier)
+
+
+_login_failure_item = parse_limit(settings.RATE_LIMIT_LOGIN_FAILURES)
+
+
+def _login_key(login: str) -> str:
+    return "login_failures:" + hashlib.sha256(login.strip().lower().encode()).hexdigest()
+
+
+def check_login_failures(login: str) -> None:
+    """Per-account throttle: applies whatever IP the attempts come from."""
+    if not _call("test", _login_failure_item, _login_key(login)):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many failed attempts for this account. Try again later.",
+        )
+
+
+def record_login_failure(login: str) -> None:
+    _call("hit", _login_failure_item, _login_key(login))
+
+
 def make_rate_limit(limit_string: str, endpoint_key: str) -> Callable:
     """Return a FastAPI dependency function that enforces a rate limit."""
     limit_item = parse_limit(limit_string)
 
     def _dep(request: Request) -> None:
         identifier = f"{endpoint_key}:{get_remote_address(request)}"
-        try:
-            allowed = _window.hit(limit_item, identifier)
-        except Exception as exc:  # noqa: BLE001
-            # Fail open: a storage blip must not lock everyone out. Log for alerting.
-            logger.error("Rate-limit check failed (%s) — allowing request", exc)
-            return
+        allowed = _call("hit", limit_item, identifier)
         if not allowed:
             raise HTTPException(
                 status_code=429,

@@ -14,7 +14,8 @@ services:
     container_name: backend-api-1
     restart: always
     ports:
-      - "8000:8000"
+      # Set API_BIND=127.0.0.1 once every client goes through the HTTPS reverse proxy.
+      - "${API_BIND:-0.0.0.0}:8000:8000"
     env_file: .env
     environment:
       DB_HOST: mssql
@@ -39,7 +40,7 @@ services:
         --log-level info
         --access-log
         --proxy-headers
-        --forwarded-allow-ips='*'
+        --forwarded-allow-ips=${FORWARDED_ALLOW_IPS:-127.0.0.1,172.16.0.0/12,192.168.0.0/16}
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
       interval: 15s

@@ -25,6 +25,14 @@ class SyncUserItem(BaseModel):
     is_active: bool = True
     synced_from_intermediate: bool = True
 
+    @field_validator("role")
+    @classmethod
+    def only_buyers(cls, v: str) -> str:
+        """The ETL imports buyers; staff accounts are created by an admin."""
+        if v != "acheteur":
+            raise ValueError("ETL sync can only create 'acheteur' accounts")
+        return v
+
     @field_validator("email", mode="before")
     @classmethod
     def empty_email_as_none(cls, v: object) -> object:

@@ -4,10 +4,14 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db
+from app.core.exceptions import UnauthorizedException
 from app.core.permissions import require_human_user
+from app.core.security import hash_password, verify_password
 from app.core.rate_limits import (
     change_password_rate_limit,
+    check_login_failures,
     login_rate_limit,
+    record_login_failure,
     refresh_rate_limit,
     reset_confirm_rate_limit,
     reset_password_rate_limit,
@@ -22,6 +26,7 @@ from app.schemas.auth import (
 )
 from app.schemas.common import MessageResponse
 from app.services import auth as auth_svc
+from app.services import sessions
 from app.services.email import send_password_reset_email, send_password_changed_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -33,14 +38,18 @@ def login(
     db: Session = Depends(get_db),
     _rl: None = Depends(login_rate_limit),
 ):
-    user = auth_svc.authenticate(db, login_data.matricule, login_data.password)
-    return auth_svc.issue_tokens(user)
+    check_login_failures(login_data.matricule)
+    try:
+        user = auth_svc.authenticate(db, login_data.matricule, login_data.password)
+    except UnauthorizedException:
+        record_login_failure(login_data.matricule)
+        raise
+    return auth_svc.issue_tokens(db, user)
 
 
 @router.post("/logout", response_model=MessageResponse)
-def logout(current_user=Depends(require_human_user)):
-    # JWT is stateless — client discards tokens.
-    # Extend here if you implement a token denylist.
+def logout(db: Session = Depends(get_db), current_user=Depends(require_human_user)):
+    sessions.revoke_session(db, current_user.session_id)
     return {"message": "Logged out successfully"}
 
 
@@ -78,13 +87,11 @@ def change_password(
     _rl: None = Depends(change_password_rate_limit),
 ):
     """Logged-in user changes their own password."""
-    from app.core.security import verify_password, hash_password
-    from app.core.exceptions import UnauthorizedException
     if not verify_password(change_data.current_password, current_user.hashed_password):
         raise UnauthorizedException("Current password is incorrect")
     current_user.hashed_password = hash_password(change_data.new_password)
     db.commit()
-    from app.services.email import send_password_changed_email
+    sessions.revoke_user_sessions(db, current_user.id, keep=current_user.session_id)
     send_password_changed_email(current_user.email, current_user.full_name)
     return {"message": "Password changed successfully"}
 

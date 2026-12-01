@@ -22,6 +22,7 @@ os.environ.setdefault("FIXEDTAX_RATE",                "0.10")   # 10% — easy t
 os.environ.setdefault("RATE_LIMIT_LOGIN",             "1000/minute")
 os.environ.setdefault("RATE_LIMIT_RESET_PASSWORD",    "1000/minute")
 os.environ.setdefault("RATE_LIMIT_CHANGE_PASSWORD",   "1000/minute")
+os.environ.setdefault("RATE_LIMIT_LOGIN_FAILURES",    "1000/minute")
 
 import pytest
 from fastapi.testclient import TestClient

@@ -23,9 +23,13 @@ def seed_database(db: Session) -> None:
     logger.info("Database seeded successfully")
 
 
+def _is_dev() -> bool:
+    return settings.APP_ENV.strip().lower() in {"development", "dev", "local", "test", "testing"}
+
+
 def _resolve_admin_password() -> str:
     """Predictable passwords in dev; production uses ADMIN_INITIAL_PASSWORD secret."""
-    if settings.SEED_DEMO or settings.DEBUG:
+    if _is_dev() and (settings.SEED_DEMO or settings.DEBUG):
         return "Test1234!"
     if settings.ADMIN_INITIAL_PASSWORD:
         return settings.ADMIN_INITIAL_PASSWORD
@@ -65,13 +69,15 @@ def _seed_admin(db: Session) -> None:
     logger.warning("=" * 60)
     logger.warning("DEFAULT ADMIN CREATED")
     logger.warning("  Email   : %s", email)
-    logger.warning("  Password: %s", password)
-    logger.warning("  ⚠  Save this password — it will not be shown again after this startup!")
+    if _is_dev():
+        logger.warning("  Password: %s", password)
     logger.warning("=" * 60)
 
     from app.services.email import send_welcome_email
     if not send_welcome_email(email, admin.full_name, password):
-        logger.warning("Welcome email not sent — use the password logged above to log in")
+        logger.warning(
+            "Welcome email not sent — log in with ADMIN_INITIAL_PASSWORD or use 'forgot password'"
+        )
 
 
 def _seed_service_token(db: Session) -> None:
@@ -84,6 +90,11 @@ def _seed_service_token(db: Session) -> None:
     db.commit()
     if settings.ETL_SERVICE_TOKEN:
         logger.info("ETL service token loaded from ETL_SERVICE_TOKEN env var")
+        return
+    if not _is_dev():
+        logger.warning(
+            "ETL_SERVICE_TOKEN not set — rotate the token from the admin Sync page to obtain one"
+        )
         return
     logger.warning("=" * 60)
     logger.warning("ETL SERVICE TOKEN GENERATED")

@@ -4,27 +4,30 @@ import hashlib
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from jose import JWTError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import BadRequestException, UnauthorizedException
 from app.core.security import (
-    create_access_token,
-    create_refresh_token,
+    JWTError,
     decode_token,
     generate_reset_token,
     hash_password,
+    verify_dummy_password,
     verify_password,
 )
 from app.core.config import settings
 from app.models.user import PasswordResetToken, User
+from app.services import sessions
 from app.services.user import get_user_by_email, get_user_by_login
 
 
 def authenticate(db: Session, login: str, password: str) -> User:
     """Authenticate with Assabil USER_LOGIN, matricule, or email."""
     user = get_user_by_login(db, login)
-    if not user or not verify_password(password, user.hashed_password):
+    if not user:
+        verify_dummy_password(password)
+        raise UnauthorizedException("Identifiant ou mot de passe incorrect")
+    if not verify_password(password, user.hashed_password):
         raise UnauthorizedException("Identifiant ou mot de passe incorrect")
     if not user.is_active:
         raise UnauthorizedException("Account is disabled")
@@ -33,13 +36,8 @@ def authenticate(db: Session, login: str, password: str) -> User:
     return user
 
 
-def issue_tokens(user: User) -> dict:
-    extra = {"role": user.role, "email": user.email}
-    return {
-        "access_token": create_access_token(user.id, extra),
-        "refresh_token": create_refresh_token(user.id),
-        "token_type": "bearer",
-    }
+def issue_tokens(db: Session, user: User) -> dict:
+    return sessions.open_session(db, user)
 
 
 def refresh_access_token(db: Session, refresh_token: str) -> dict:
@@ -48,6 +46,8 @@ def refresh_access_token(db: Session, refresh_token: str) -> dict:
         if payload.get("type") != "refresh":
             raise UnauthorizedException("Invalid token type")
         user_id = int(payload["sub"])
+        session_id = str(payload["sid"])
+        jti = str(payload["jti"])
     except (JWTError, ValueError, KeyError):
         raise UnauthorizedException("Invalid or expired refresh token")
 
@@ -56,7 +56,7 @@ def refresh_access_token(db: Session, refresh_token: str) -> dict:
         raise UnauthorizedException("User not found or inactive")
     if user.role == "service":
         raise UnauthorizedException("Service accounts cannot use refresh tokens")
-    return issue_tokens(user)
+    return sessions.rotate_session(db, user, session_id, jti)
 
 
 # ── Password reset ────────────────────────────────────────────────────────────
@@ -86,7 +86,7 @@ def create_reset_token(db: Session, email: str) -> Optional[tuple[User, str]]:
         user_id=user.id,
         token_hash=_hash_token(plain),
         expires_at=datetime.now(timezone.utc)
-        + timedelta(hours=settings.PASSWORD_RESET_TOKEN_EXPIRE_HOURS),
+        + timedelta(minutes=settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES),
     )
     db.add(token)
     db.commit()
@@ -117,8 +117,16 @@ def confirm_reset_token(db: Session, plain_token: str, new_password: str) -> Use
     if not user:
         raise BadRequestException("User not found")
 
+    # Consume atomically so two concurrent requests cannot both use the token.
+    consumed = (
+        db.query(PasswordResetToken)
+        .filter(PasswordResetToken.id == record.id, PasswordResetToken.used == False)  # noqa: E712
+        .update({PasswordResetToken.used: True}, synchronize_session=False)
+    )
+    if not consumed:
+        raise BadRequestException("Invalid or expired reset token")
     user.hashed_password = hash_password(new_password)
-    record.used = True
     db.commit()
+    sessions.revoke_user_sessions(db, user.id)
     db.refresh(user)
     return user

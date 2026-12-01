@@ -233,7 +233,7 @@ def send_password_reset_email(to: str, full_name: str, reset_token: str) -> bool
         f"Voici votre code de réinitialisation My Madec :\n\n"
         f"  {reset_token}\n\n"
         f"Ou ouvrez ce lien dans l'application : {reset_url}\n\n"
-        f"Ce code est valable {settings.PASSWORD_RESET_TOKEN_EXPIRE_HOURS} heures.\n"
+        f"Ce code est valable {settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES} minutes.\n"
         f"Si vous n'êtes pas à l'origine de cette demande, ignorez cet email."
     )
     body = f"""
@@ -244,7 +244,7 @@ def send_password_reset_email(to: str, full_name: str, reset_token: str) -> bool
     <p>Ou copiez ce code sur la page de réinitialisation :</p>
     <p style="margin:12px 0;padding:12px 16px;background:#f1f5f9;border-radius:8px;font-family:monospace;
        font-size:14px;word-break:break-all;">{escape(reset_token)}</p>
-    <p style="color:#64748b;font-size:13px;">Ce lien est valable {settings.PASSWORD_RESET_TOKEN_EXPIRE_HOURS} heures.
+    <p style="color:#64748b;font-size:13px;">Ce lien est valable {settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES} minutes.
     Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.</p>
     """
     return send_email(

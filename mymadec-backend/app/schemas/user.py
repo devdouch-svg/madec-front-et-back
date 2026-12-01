@@ -86,11 +86,11 @@ class UserMeUpdate(BaseModel):
 
 
 class FCMTokenUpdate(BaseModel):
-    fcm_token: Optional[str] = None
+    fcm_token: Optional[str] = Field(None, max_length=512)
 
 
 class PlafondUpdate(BaseModel):
-    plafond_mensuel: Optional[float] = None  # None = unlimited
+    plafond_mensuel: Optional[float] = Field(None, ge=0)  # None = unlimited
 
 
 class PaymentModeUpdate(BaseModel):

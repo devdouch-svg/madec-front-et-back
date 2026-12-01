@@ -3,9 +3,10 @@
 # Or run:   .\setup.ps1
 
 # ── Web framework ─────────────────────────────────────────────────────────────
-fastapi==0.111.1
-uvicorn[standard]==0.30.1
-python-multipart==0.0.9        # required for UploadFile / Form in FastAPI
+fastapi==0.165.0
+starlette==1.10.0
+uvicorn[standard]==0.55.0
+python-multipart==0.0.34       # required for UploadFile / Form in FastAPI
 
 # ── Database ───────────────────────────────────────────────────────────────────
 sqlalchemy==2.0.31
@@ -13,12 +14,12 @@ alembic==1.13.2
 pyodbc>=5.1.0                  # >=5.1.0 so pip picks the wheel built for Python 3.13
 
 # ── Auth / security ───────────────────────────────────────────────────────────
-python-jose[cryptography]==3.3.0
+PyJWT==2.15.1
 bcrypt>=4.0.0                  # passlib 1.7.4 is broken with bcrypt 4.x — use bcrypt directly
 
 # ── Config / env ──────────────────────────────────────────────────────────────
-pydantic==2.8.2
-pydantic-settings==2.3.4
+pydantic==2.14.4
+pydantic-settings==2.16.3
 
 # ── Rate limiting ─────────────────────────────────────────────────────────────
 slowapi==0.1.9                 # limiter instance attached to app.state in main.py
@@ -33,5 +34,5 @@ firebase-admin==6.5.0          # lazy-imported in services/notification.py
 httpx==0.27.0                  # TestClient + any internal HTTP calls
 
 # ── Testing ───────────────────────────────────────────────────────────────────
-pytest==8.2.2
-pytest-asyncio==0.23.7
+pytest==9.2.0
+pytest-asyncio==1.5.0

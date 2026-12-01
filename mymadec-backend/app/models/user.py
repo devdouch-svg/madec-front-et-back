@@ -94,6 +94,23 @@ class PasswordResetToken(Base):
     user: Mapped["User"] = relationship(back_populates="reset_tokens")
 
 
+class AuthSession(Base):
+    """One login session. Its refresh token is rotated on every use."""
+
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)  # "sid" claim
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    refresh_jti: Mapped[str] = mapped_column(String(36), nullable=False)
+    previous_jti: Mapped[Optional[str]] = mapped_column(String(36))
+    rotated_at: Mapped[Optional[datetime]] = mapped_column(UtcDateTime())
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime(), nullable=False)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(UtcDateTime())
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=_now)
+
+
 class ServiceToken(Base):
     __tablename__ = "service_tokens"
 

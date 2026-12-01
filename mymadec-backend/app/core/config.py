@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     DB_USER: str = "sa"
     DB_PASSWORD: str = ""
     DB_DRIVER: str = "ODBC Driver 18 for SQL Server"
+    # Only for a SQL Server with a self-signed certificate on a trusted network.
+    DB_TRUST_SERVER_CERTIFICATE: bool = False
     DATABASE_URL: str = ""  # optional full override
 
     @property
@@ -70,6 +72,11 @@ class Settings(BaseSettings):
             return self.DATABASE_URL
 
         driver = self.odbc_driver
+        trust = "yes" if self.DB_TRUST_SERVER_CERTIFICATE else "no"
+
+        def quoted(value: str) -> str:
+            # Brace-quote so `;` or `}` cannot add connection attributes.
+            return "{" + value.replace("}", "}}") + "}"
 
         # Named instance (e.g. "localhost\SQLEXPRESS") — don't append port,
         # use Trusted_Connection if no credentials supplied.
@@ -78,18 +85,18 @@ class Settings(BaseSettings):
         if named_instance:
             # Use ODBC connect string to avoid SQLAlchemy URL parsing issues
             # with backslashes.
-            # TrustServerCertificate=yes is required for Driver 18 with
-            # SQL Server Express (self-signed cert).
+            # SQL Server Express (self-signed cert) needs
+            # DB_TRUST_SERVER_CERTIFICATE=true with Driver 18.
             odbc = (
                 f"DRIVER={{{driver}}};"
                 f"SERVER={self.DB_HOST};"
                 f"DATABASE={self.DB_NAME};"
-                f"TrustServerCertificate=yes;"
+                f"TrustServerCertificate={trust};"
                 f"Encrypt=yes;"
                 f"LoginTimeout=60;"
             )
             if self.DB_USER:
-                odbc += f"UID={self.DB_USER};PWD={self.DB_PASSWORD};"
+                odbc += f"UID={quoted(self.DB_USER)};PWD={quoted(self.DB_PASSWORD)};"
             else:
                 odbc += "Trusted_Connection=yes;"
             import urllib.parse
@@ -100,7 +107,7 @@ class Settings(BaseSettings):
         if driver == "SQL Server":
             tls = "Encrypt=no;"
         else:
-            tls = "TrustServerCertificate=yes;Encrypt=yes;"
+            tls = f"TrustServerCertificate={trust};Encrypt=yes;"
         odbc = (
             f"DRIVER={{{driver}}};"
             f"SERVER={self.DB_HOST},{self.DB_PORT};"
@@ -109,7 +116,7 @@ class Settings(BaseSettings):
             f"LoginTimeout=60;"
         )
         if self.DB_USER:
-            odbc += f"UID={self.DB_USER};PWD={self.DB_PASSWORD};"
+            odbc += f"UID={quoted(self.DB_USER)};PWD={quoted(self.DB_PASSWORD)};"
         else:
             odbc += "Trusted_Connection=yes;"
         import urllib.parse
@@ -118,7 +125,7 @@ class Settings(BaseSettings):
     # ── Auth ──────────────────────────────────────────────────────────────────
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
-    PASSWORD_RESET_TOKEN_EXPIRE_HOURS: int = 24
+    PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 30
     ADMIN_EMAIL: str = "admin@mymadec.com"
     # Set in production via GitHub secret ADMIN_INITIAL_PASSWORD (never rotated on redeploy)
     ADMIN_INITIAL_PASSWORD: str = ""
@@ -189,10 +196,6 @@ class Settings(BaseSettings):
             return v
         return str(v).strip()
 
-    @property
-    def is_production(self) -> bool:
-        return self.APP_ENV.strip().lower() in {"production", "prod"}
-
     @model_validator(mode="after")
     def _enforce_env_security(self) -> "Settings":
         """Fail fast on insecure production/staging configuration."""
@@ -208,8 +211,9 @@ class Settings(BaseSettings):
                     "SECRET_KEY must be a strong, unique value (>= 32 chars) outside "
                     "development. Set it via the APP_SECRET_KEY secret."
                 )
-        if self.is_production and self.DEBUG:
-            raise ValueError("DEBUG must be false when APP_ENV=production.")
+        if not is_dev and (self.DEBUG or self.SEED_DEMO):
+            # DEBUG opens CORS to any origin; both seed accounts with a known password.
+            raise ValueError("DEBUG and SEED_DEMO must be false outside development.")
         return self
 
     # ── Firebase ──────────────────────────────────────────────────────────────
@@ -232,6 +236,8 @@ class Settings(BaseSettings):
 
     # ── Rate limiting ─────────────────────────────────────────────────────────
     RATE_LIMIT_LOGIN: str = "5/minute"
+    # Failed attempts per account, independent of the source IP.
+    RATE_LIMIT_LOGIN_FAILURES: str = "10/15minute"
     RATE_LIMIT_RESET_PASSWORD: str = "3/minute"
     RATE_LIMIT_CHANGE_PASSWORD: str = "5/minute"
     RATE_LIMIT_REFRESH: str = "10/minute"

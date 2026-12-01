@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -10,6 +12,8 @@ from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.exceptions import ForbiddenException
+from app.services.sessions import revoke_user_sessions
 from app.core.dependencies import get_db, get_service_auth, require_admin
 from app.core.exceptions import BadRequestException
 from app.models.sync_log import SyncLog
@@ -172,6 +176,9 @@ def _do_sync_users(db: Session, body: SyncUserBulkRequest, operation: str) -> di
                 existing = existing_by_login.get(item.user_login)
             if existing is None and item.matricule:
                 existing = existing_by_mat.get(item.matricule)
+            if existing and existing.role != "acheteur":
+                # The ETL token must not be able to take over staff accounts.
+                raise ValueError(f"user {existing.id} is a staff account; not modified by sync")
             if existing:
                 data = item.model_dump(exclude={"matricule"})
                 for k, v in data.items():
@@ -232,8 +239,11 @@ def deactivate_user(
     started = _now()
     user = db.get(User, user_id)
     if user:
+        if user.role != "acheteur":
+            raise ForbiddenException("Staff accounts cannot be deactivated by the ETL")
         user.is_active = False
         db.commit()
+        revoke_user_sessions(db, user.id)
         _write_log(db, entity_type="users", operation="deactivate", status="success",
                    records_processed=1, started_at=started)
     else:
@@ -497,6 +507,7 @@ def rotate_service_token(
     )
     db.add(new_token)
     db.commit()
+    logging.getLogger("mymadec.audit").warning("admin=%s action=rotate_service_token", _admin.id)
     db.refresh(new_token)
 
     return TokenRotateResponse(

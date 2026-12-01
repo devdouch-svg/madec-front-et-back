@@ -3,11 +3,10 @@ from __future__ import annotations
 from typing import Generator, Optional
 
 from fastapi import Depends, Header
-from jose import JWTError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ForbiddenException, UnauthorizedException
-from app.core.security import decode_token, verify_service_token
+from app.core.security import JWTError, decode_token, verify_service_token
 from app.db.session import SessionLocal
 
 
@@ -35,6 +34,7 @@ def get_current_user(
 ):
     """Validate JWT access token and return the authenticated User."""
     from app.models.user import User
+    from app.services.sessions import is_active_session
 
     token = _extract_bearer(authorization)
     try:
@@ -42,12 +42,16 @@ def get_current_user(
         if payload.get("type") != "access":
             raise UnauthorizedException("Invalid token type")
         user_id: int = int(payload["sub"])
+        session_id = str(payload["sid"])
     except (JWTError, ValueError, KeyError):
         raise UnauthorizedException("Invalid or expired token")
 
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         raise UnauthorizedException("User not found or inactive")
+    if not is_active_session(db, session_id, user.id):
+        raise UnauthorizedException("Session expired or revoked")
+    user.session_id = session_id  # not persisted
     return user
 
 

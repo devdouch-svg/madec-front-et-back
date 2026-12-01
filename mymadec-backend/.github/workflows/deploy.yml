@@ -18,10 +18,16 @@ jobs:
       - name: Write SSH key
         env:
           DEPLOY_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          if [ -z "$KNOWN_HOSTS" ]; then
+            echo "Secret VPS_KNOWN_HOSTS is required (server SSH host key)"
+            exit 1
+          fi
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       - name: Generate .env
         env:
@@ -37,16 +43,14 @@ jobs:
           SMTP_FROM_NAME:            ${{ secrets.SMTP_FROM_NAME }}
           SMTP_TLS:                  ${{ secrets.SMTP_TLS }}
           DISABLE_EMAIL:             ${{ secrets.DISABLE_EMAIL }}
-          DEBUG:                     ${{ secrets.DEBUG }}
-          ENABLE_DOCS:               ${{ secrets.ENABLE_DOCS }}
           STARTUP_TEST_EMAIL:        ${{ secrets.STARTUP_TEST_EMAIL }}
           ETL_SERVICE_TOKEN:         ${{ secrets.ETL_SERVICE_TOKEN }}
           FIREBASE_CREDENTIALS_JSON: ${{ secrets.FIREBASE_CREDENTIALS_JSON }}
         run: |
           {
             echo "APP_ENV=staging"
-            printf 'DEBUG=%s\n' "${DEBUG:-false}"
-            printf 'ENABLE_DOCS=%s\n' "${ENABLE_DOCS:-true}"
+            echo "DEBUG=false"
+            echo "ENABLE_DOCS=false"
             echo "LOG_TO_FILE=false"
             echo "UVICORN_WORKERS=2"
             printf 'SECRET_KEY=%s\n' "$APP_SECRET_KEY"
@@ -61,6 +65,8 @@ jobs:
             echo "DB_USER=sa"
             printf 'DB_PASSWORD=%s\n' "$DB_PASSWORD"
             echo "DB_DRIVER=ODBC Driver 18 for SQL Server"
+            # SQL container uses a self-signed certificate on a private Docker network.
+            echo "DB_TRUST_SERVER_CERTIFICATE=true"
             echo "MSSQL_DOCKER_NETWORK=my-madec-mssql_default"
 
             printf 'ADMIN_EMAIL=%s\n' "${ADMIN_EMAIL:-admin@mymadec.com}"
@@ -100,7 +106,7 @@ jobs:
           DEPLOY_USER: ${{ secrets.VPS_USER }}
           DEPLOY_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=30 -o ServerAliveInterval=15"
+          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o ConnectTimeout=30 -o ServerAliveInterval=15"
 
           retry_ssh() {
             local attempt
@@ -138,7 +144,7 @@ jobs:
           DEPLOY_USER: ${{ secrets.VPS_USER }}
           DEPLOY_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=30 -o ServerAliveInterval=15"
+          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o ConnectTimeout=30 -o ServerAliveInterval=15"
 
           for attempt in 1 2 3 4 5; do
             echo "Deploy SSH attempt $attempt/5..."
@@ -197,7 +203,7 @@ jobs:
           done
           echo "❌ Backend did not respond after 5 minutes"
           echo "--- Container logs ---"
-          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=no -o ConnectTimeout=30"
+          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o ConnectTimeout=30"
           ssh $SSH_OPTS \
             "$DEPLOY_USER@$DEPLOY_HOST" \
             "docker logs --tail 80 backend-api-1 2>&1 || \

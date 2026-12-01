@@ -11,6 +11,7 @@ from app.core.security import generate_password, hash_password
 from app.models.order import Order
 from app.models.user import User
 from app.schemas.user import UserCreate, UserUpdate
+from app.services.sessions import revoke_user_sessions
 
 
 def get_user(db: Session, user_id: int) -> User:
@@ -130,6 +131,8 @@ def toggle_user(db: Session, user_id: int) -> User:
     user = get_user(db, user_id)
     user.is_active = not user.is_active
     db.commit()
+    if not user.is_active:
+        revoke_user_sessions(db, user.id)
     db.refresh(user)
     return user
 
@@ -140,6 +143,7 @@ def reset_user_password(db: Session, user_id: int) -> tuple[User, str]:
     plain_pw = generate_password()
     user.hashed_password = hash_password(plain_pw)
     db.commit()
+    revoke_user_sessions(db, user.id)
     return user, plain_pw
 
 
@@ -148,6 +152,7 @@ def set_user_password(db: Session, user_id: int, new_password: str) -> User:
     user = get_user(db, user_id)
     user.hashed_password = hash_password(new_password)
     db.commit()
+    revoke_user_sessions(db, user.id)
     db.refresh(user)
     return user
 

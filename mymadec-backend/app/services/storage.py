@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.exceptions import BadRequestException
 
 _SAFE_CODE = re.compile(r"^[\w.\-]+$")
+_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 
 
 def _to_url_path(dest: Path) -> str:
@@ -43,11 +44,14 @@ def _safe_upload_dest(upload_dir: Path, basename: str, ext: str) -> Path:
 async def _save_image(file: UploadFile, upload_dir: Path, basename: str) -> str:
     _validate_image(file)
 
-    ext = Path(file.filename or "image.jpg").suffix.lower() or ".jpg"
+    # The extension comes from the validated type, never from the client filename.
+    ext = _EXTENSIONS.get(file.content_type)
+    if ext is None:
+        raise BadRequestException(f"Unsupported image type '{file.content_type}'")
     upload_dir.mkdir(parents=True, exist_ok=True)
     dest = _safe_upload_dest(upload_dir, basename, ext)
 
-    contents = await file.read()
+    contents = await file.read(settings.max_upload_bytes + 1)
     if len(contents) > settings.max_upload_bytes:
         raise BadRequestException(
             f"File too large. Max allowed: {settings.MAX_UPLOAD_SIZE_MB} MB"
