@@ -20,7 +20,7 @@
 
 ## À vérifier sur le serveur (non fait par le code)
 
-1. **HTTPS** : certificat sur nginx, puis `ALLOWED_ORIGINS` / `FRONTEND_BASE_URL` en `https://`, puis `API_BIND=127.0.0.1` et fermeture des ports 8000 et 1433 au public. À faire avant de publier la nouvelle application mobile.
+1. **HTTPS** : certificat sur nginx, puis `ALLOWED_ORIGINS` / `FRONTEND_BASE_URL` en `https://`, puis ajouter `API_BIND=127.0.0.1` au `.env` généré par le workflow (et adapter son étape « Health check », qui interroge le port 8000 depuis l'extérieur) et fermer les ports 8000 et 1433 au public. À faire avant de publier la nouvelle application mobile.
 2. Si le secret `DEBUG` a un jour valu `true`, des comptes de démonstration à mot de passe connu ont pu être créés : les désactiver et changer le mot de passe admin.
 3. Les journaux antérieurs peuvent contenir le mot de passe admin initial ou le jeton ETL : les changer.
 4. Remplacer le compte SQL `sa` par un compte applicatif à droits limités.
