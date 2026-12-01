@@ -144,7 +144,7 @@ function CartDrawer({ onClose }: { onClose: () => void }) {
 
 function OrderDetailPanel({ orderId, onClose }: { orderId: number; onClose: () => void }) {
   const qc = useQueryClient();
-  const { isAdmin, isGest, isAdminOrGest, isAcheteur } = useRole();
+  const { isAdmin, isAdminOrGest, isAcheteur } = useRole();
 
   const { data: order, isLoading } = useQuery<Order>({
     queryKey: ["order", orderId],

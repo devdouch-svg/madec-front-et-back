@@ -19,10 +19,16 @@ jobs:
       - name: Write SSH key
         env:
           DEPLOY_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
+          if [ -z "$KNOWN_HOSTS" ]; then
+            echo "Secret VPS_KNOWN_HOSTS is required (server SSH host key)"
+            exit 1
+          fi
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       # ── 3. Build on CI runner (avoids RAM pressure on the VPS) ───────────────
       - name: Setup Node.js
@@ -30,10 +36,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: package.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build
         run: VITE_API_URL=/api/v1 npm run build
@@ -44,7 +50,7 @@ jobs:
           DEPLOY_USER: ${{ secrets.VPS_USER }}
           DEPLOY_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" bash -s << 'ENDSSH'
             set -e
 
@@ -67,21 +73,21 @@ jobs:
           DEPLOY_USER: ${{ secrets.VPS_USER }}
           DEPLOY_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" \
             "mkdir -p /root/my-madec/frontend/nginx"
 
-          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
             nginx/mymadec.conf \
             "$DEPLOY_USER@$DEPLOY_HOST:/root/my-madec/frontend/nginx/mymadec.conf"
 
           # Upload dist as a tarball (pipe stdin separately from the remote script)
           tar -czf dist.tar.gz dist
-          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
             dist.tar.gz \
             "$DEPLOY_USER@$DEPLOY_HOST:/root/my-madec/frontend/dist.tar.gz"
 
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" "
               set -e
               cd /root/my-madec/frontend
