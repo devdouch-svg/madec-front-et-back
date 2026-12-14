@@ -14,7 +14,7 @@ os.environ.setdefault("APP_ENV",                      "test")   # skips the prod
 os.environ.setdefault("SKIP_MIGRATIONS",              "1")      # SQLite tests use create_all, not Alembic
 os.environ.setdefault("SKIP_DB_WAIT",                 "1")
 os.environ.setdefault("DATABASE_URL",                 "sqlite:///./test_mymadec.db")
-os.environ.setdefault("SECRET_KEY",                   "test-secret-not-for-production")
+os.environ.setdefault("SECRET_KEY",                   "test-secret-not-for-production-32b+")
 os.environ.setdefault("DEBUG",                        "true")
 os.environ.setdefault("DISABLE_EMAIL",                "true")
 os.environ.setdefault("SEED_DEMO",                    "false")
