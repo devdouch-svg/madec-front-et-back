@@ -21,7 +21,7 @@ import toast from "react-hot-toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 
-const STATUS_OPTIONS = ["", "pending", "validated", "processing", "ready", "delivered", "cancelled"] as const;
+const STATUS_OPTIONS = ["", "pending", "processing", "ready", "delivered", "cancelled"] as const;
 const ORDER_PAGE_SIZE = 15;
 const STATUS_FILTERS = STATUS_OPTIONS.map((s) => ({
   value: s,
@@ -379,7 +379,7 @@ export function OrdersPage() {
   if (isLoading && !data) return <PageLoader />;
 
   return (
-    <div className="page-content max-w-7xl space-y-6">
+    <div className="page-content w-full space-y-6">
       <section className="page-hero">
         <div className="page-hero-bg" aria-hidden />
         <div className="page-hero-inner">

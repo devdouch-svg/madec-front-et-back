@@ -413,7 +413,8 @@ def list_orders(
     elif user_id:
         q = q.filter(Order.user_id == user_id)
     if status:
-        q = q.filter(Order.sorder_status == status)
+        wanted = ("pending", "validated") if status == "pending" else (status,)
+        q = q.filter(Order.sorder_status.in_(wanted))
     if society_code:
         q = q.filter(Order.productsalesgroup_code == society_code)
     if payment_mode:
@@ -456,7 +457,8 @@ def _orders_for_export(
     if user.role == "acheteur":
         q = q.filter(Order.user_id == user.id)
     if status:
-        q = q.filter(Order.sorder_status == status)
+        wanted = ("pending", "validated") if status == "pending" else (status,)
+        q = q.filter(Order.sorder_status.in_(wanted))
     if society_code:
         q = q.filter(Order.productsalesgroup_code == society_code)
     if payment_mode:

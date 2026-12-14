@@ -156,37 +156,50 @@ def _do_sync_users(db: Session, body: SyncUserBulkRequest, operation: str) -> di
     created = updated = failed = 0
     last_error: Optional[str] = None
 
-    # Match on matricule / user_login (Assabil USER_LOGIN); email is optional.
+    # USER_LOGIN is the only unique key: several people can share a matricule.
+    logins = {item.user_login.lower() for item in body.items if item.user_login}
     matricules = [item.matricule for item in body.items if item.matricule]
-    logins = [item.user_login for item in body.items if item.user_login]
-    existing_by_mat: dict[str, User] = {
-        u.matricule: u
-        for u in db.query(User).filter(User.matricule.in_(matricules)).all()
-    } if matricules else {}
-    existing_by_login: dict[str, User] = {
-        u.user_login: u
-        for u in db.query(User).filter(User.user_login.in_(logins)).all()
-        if u.user_login
+    by_login: dict[str, User] = {
+        u.user_login.lower(): u
+        for u in db.query(User).filter(func.lower(User.user_login).in_(logins)).all()
     } if logins else {}
+    by_matricule: dict[str, list[User]] = {}
+    if matricules:
+        for u in db.query(User).filter(User.matricule.in_(matricules)).order_by(User.id).all():
+            by_matricule.setdefault(u.matricule, []).append(u)
+
+    def find_existing(item) -> Optional[User]:
+        same_matricule = by_matricule.get(item.matricule, []) if item.matricule else []
+        if not item.user_login:
+            if len(same_matricule) > 1:
+                raise ValueError(f"matricule {item.matricule} is shared: user_login is required")
+            return same_matricule[0] if same_matricule else None
+        found = by_login.get(item.user_login.lower())
+        if found:
+            return found
+        # Accounts imported before USER_LOGIN was sent have no login, or the matricule as login.
+        for user in same_matricule:
+            current = (user.user_login or "").lower()
+            if not current or (current == user.matricule.lower() and current not in logins):
+                return user
+        return None
 
     for item in body.items:
         try:
-            existing = None
-            if item.user_login:
-                existing = existing_by_login.get(item.user_login)
-            if existing is None and item.matricule:
-                existing = existing_by_mat.get(item.matricule)
+            existing = find_existing(item)
             if existing and existing.role != "acheteur":
                 # The ETL token must not be able to take over staff accounts.
                 raise ValueError(f"user {existing.id} is a staff account; not modified by sync")
             if existing:
-                data = item.model_dump(exclude={"matricule"})
+                data = item.model_dump()
                 for k, v in data.items():
                     # Allow explicit False/0 for is_active; skip None for other fields
                     if v is not None or k == "is_active":
                         setattr(existing, k, v)
                 if not existing.user_login and (item.user_login or item.matricule):
                     existing.user_login = item.user_login or item.matricule
+                if existing.user_login:
+                    by_login[existing.user_login.lower()] = existing
                 updated += 1
             else:
                 from app.services import app_settings
@@ -200,6 +213,10 @@ def _do_sync_users(db: Session, body: SyncUserBulkRequest, operation: str) -> di
                 user = User(hashed_password=hash_password(plain_pw), **payload)
                 db.add(user)
                 db.flush()
+                if user.user_login:
+                    by_login[user.user_login.lower()] = user
+                if user.matricule:
+                    by_matricule.setdefault(user.matricule, []).append(user)
                 # Welcome email only when the synced user actually has an email.
                 if user.email:
                     send_welcome_email(user.email, user.full_name, plain_pw)
@@ -278,6 +295,7 @@ def get_pending_orders(
     for order in orders:
         item = SyncOrderResponse.model_validate(order)
         item.user_matricule = order.user.matricule if order.user else None
+        item.user_login = order.user.user_login if order.user else None
         result.append(item)
     return result
 

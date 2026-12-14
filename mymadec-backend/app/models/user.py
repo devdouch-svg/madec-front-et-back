@@ -37,7 +37,7 @@ class User(Base):
     # Combos: les_deux (=especes+carte) | comma-list e.g. especes,deduction_salaire
     payment_mode: Mapped[str] = mapped_column(String(80), nullable=False, default="especes")
 
-    # Assabil matricule — unique among non-NULL values only (filtered index on SQL Server)
+    # Assabil matricule — HR code, several people can share it
     matricule: Mapped[Optional[str]] = mapped_column(String(50), index=True)
     # Assabil USER_LOGIN — preferred web/mobile login (unicity guaranteed côté Assabil)
     user_login: Mapped[Optional[str]] = mapped_column(String(100), index=True)

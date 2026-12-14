@@ -44,7 +44,7 @@ export function BannersPage() {
   if (isLoading) return <PageLoader />;
 
   return (
-    <div className="page-content max-w-7xl space-y-4">
+    <div className="page-content w-full space-y-4">
       <PageHeader
         title="Bannières"
         subtitle="Images et liens affichés sur l'accueil mobile"
@@ -64,6 +64,8 @@ export function BannersPage() {
               <button
                 onClick={() => fileRefs.current[b.id]?.click()}
                 className="absolute bottom-2 right-2 btn-secondary btn-sm !p-1.5"
+                title="Changer l'image"
+                aria-label="Changer l'image"
               >
                 <Upload size={13} />
               </button>

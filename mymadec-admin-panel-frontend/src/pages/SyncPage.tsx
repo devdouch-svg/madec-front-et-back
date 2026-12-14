@@ -59,7 +59,7 @@ export function SyncPage() {
   if (overviewLoading && !overview) return <PageLoader />;
 
   return (
-    <div className="page-content max-w-6xl space-y-6">
+    <div className="page-content w-full space-y-6">
       <PageHeader
         title="Synchronisation ETL"
         subtitle="Historique des syncs, état du système et rotation du token de service"

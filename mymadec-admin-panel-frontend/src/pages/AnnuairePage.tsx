@@ -73,7 +73,7 @@ export function AnnuairePage() {
   if (isLoading && !data) return <PageLoader />;
 
   return (
-    <div className="page-content max-w-7xl space-y-4">
+    <div className="page-content w-full space-y-4">
       <PageHeader
         title="Annuaire"
         subtitle="Répertoire des utilisateurs actifs de l'organisation"

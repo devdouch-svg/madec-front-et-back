@@ -80,7 +80,7 @@ export function PromptinosPage() {
     view === "promos" ? "en promotion" : view === "liquidations" ? "en liquidation" : "";
 
   return (
-    <div className="page-content max-w-7xl space-y-6">
+    <div className="page-content w-full space-y-6">
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary-950 via-primary-700 to-primary-500 text-white shadow-lg">
         <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" aria-hidden />
         <div className="pointer-events-none absolute -bottom-20 left-1/3 h-48 w-48 rounded-full bg-primary-400/20 blur-3xl" aria-hidden />

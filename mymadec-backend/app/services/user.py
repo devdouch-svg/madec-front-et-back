@@ -38,12 +38,23 @@ def get_user_by_login(db: Session, login: str) -> Optional[User]:
     user = db.query(User).filter(func.lower(User.user_login) == key.lower()).first()
     if user:
         return user
-    user = get_user_by_matricule(db, key)
-    if user:
-        return user
+    # A matricule can be shared: accept it only when it designates a single account.
+    same_matricule = db.query(User).filter(User.matricule == key).limit(2).all()
+    if len(same_matricule) == 1:
+        return same_matricule[0]
     if "@" in key:
         return get_user_by_email(db, key)
     return None
+
+
+def _ensure_login_free(db: Session, login: Optional[str], user_id: Optional[int] = None) -> None:
+    if not login:
+        return
+    q = db.query(User.id).filter(func.lower(User.user_login) == login.strip().lower())
+    if user_id is not None:
+        q = q.filter(User.id != user_id)
+    if q.first():
+        raise ConflictException(f"Identifiant {login!r} already used — choose another user_login")
 
 
 def list_users(
@@ -72,6 +83,8 @@ def list_users(
             (User.email.ilike(like))
             | (User.first_name.ilike(like))
             | (User.last_name.ilike(like))
+            | (User.user_login.ilike(like))
+            | (User.matricule.ilike(like))
         )
     total = q.count()
     items = (
@@ -87,6 +100,8 @@ def create_user(db: Session, data: UserCreate) -> tuple[User, str]:
     """Returns (user, plain_password). Plain password is emailed to the user."""
     if get_user_by_email(db, data.email):
         raise ConflictException(f"Email {data.email!r} already registered")
+
+    _ensure_login_free(db, data.user_login or data.matricule)
 
     from app.services import app_settings
 
@@ -120,6 +135,7 @@ def create_user(db: Session, data: UserCreate) -> tuple[User, str]:
 
 def update_user(db: Session, user_id: int, data: UserUpdate) -> User:
     user = get_user(db, user_id)
+    _ensure_login_free(db, data.user_login, user_id)
     for field, value in data.model_dump(exclude_none=True).items():
         setattr(user, field, value)
     db.commit()

@@ -1,17 +1,43 @@
 from __future__ import annotations
 
+import io
 import os
 import re
 from pathlib import Path
 from typing import Optional
 
 from fastapi import UploadFile
+from PIL import Image, ImageOps
 
 from app.core.config import settings
 from app.core.exceptions import BadRequestException
 
 _SAFE_CODE = re.compile(r"^[\w.\-]+$")
 _EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+
+# Longest side kept, in pixels: enough for a phone screen, light to download.
+MAX_SIDE = 800
+MAX_BANNER_SIDE = 1600
+
+
+def shrink_image(contents: bytes, max_side: int = MAX_SIDE) -> bytes:
+    """Downscale an oversized picture, keeping its format.
+
+    Returns the original bytes when it is already small enough, when the result
+    would not be lighter, or when Pillow cannot read it.
+    """
+    try:
+        with Image.open(io.BytesIO(contents)) as source:
+            if max(source.size) <= max_side or getattr(source, "is_animated", False):
+                return contents
+            fmt = source.format
+            image = ImageOps.exif_transpose(source)
+            image.thumbnail((max_side, max_side))
+            out = io.BytesIO()
+            image.save(out, format=fmt, optimize=True, quality=82)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return contents
+    return out.getvalue() if out.tell() < len(contents) else contents
 
 
 def _to_url_path(dest: Path) -> str:
@@ -41,7 +67,9 @@ def _safe_upload_dest(upload_dir: Path, basename: str, ext: str) -> Path:
     return dest
 
 
-async def _save_image(file: UploadFile, upload_dir: Path, basename: str) -> str:
+async def _save_image(
+    file: UploadFile, upload_dir: Path, basename: str, max_side: int = MAX_SIDE
+) -> str:
     _validate_image(file)
 
     # The extension comes from the validated type, never from the client filename.
@@ -60,7 +88,7 @@ async def _save_image(file: UploadFile, upload_dir: Path, basename: str) -> str:
     _check_magic_bytes(contents, file.content_type)
 
     with open(dest, "wb") as f:
-        f.write(contents)
+        f.write(shrink_image(contents, max_side))
 
     return _to_url_path(dest)
 
@@ -72,7 +100,9 @@ async def save_product_image(file: UploadFile, product_code: str) -> str:
 
 async def save_banner_image(file: UploadFile, banner_id: int) -> str:
     """Save uploaded image for a banner. Returns the relative path."""
-    return await _save_image(file, Path(settings.UPLOAD_DIR) / "banners", f"banner_{banner_id}")
+    return await _save_image(
+        file, Path(settings.UPLOAD_DIR) / "banners", f"banner_{banner_id}", MAX_BANNER_SIDE
+    )
 
 
 async def save_categorie_image(file: UploadFile, categorie_id: int) -> str:

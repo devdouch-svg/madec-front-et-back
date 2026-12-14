@@ -294,7 +294,7 @@ export function ProductsPage() {
   };
 
   return (
-    <div className="page-content max-w-7xl space-y-6">
+    <div className="page-content w-full space-y-6">
       <PageHeader
         title="Catalogue produits"
         subtitle={staffPageScope("products", role) ?? "Parcourir et commander"}

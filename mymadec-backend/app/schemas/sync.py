@@ -92,6 +92,7 @@ class SyncOrderResponse(BaseModel):
     sorder_code: str
     user_id: int
     user_matricule: Optional[str] = None
+    user_login: Optional[str] = None  # written to SORDER.LOGIN by the ETL
     productsalesgroup_code: Optional[str]
     agence: Optional[str]
     sorder_status: str

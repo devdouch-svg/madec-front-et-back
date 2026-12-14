@@ -81,7 +81,7 @@ export function ProfilePage() {
   if (!user) return <PageLoader />;
 
   return (
-    <div className="page-content max-w-2xl space-y-6">
+    <div className="page-content mx-auto w-full max-w-2xl space-y-6">
       <PageHeader
         title="Mon profil"
         subtitle="Gérez vos informations et votre sécurité"

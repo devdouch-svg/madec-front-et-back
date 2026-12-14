@@ -23,6 +23,8 @@ export function Pagination({ page, pages, total, pageSize, onChange }: Props) {
         <button
           onClick={() => onChange(page - 1)}
           disabled={page === 1}
+          title="Page précédente"
+          aria-label="Page précédente"
           className="btn-icon disabled:opacity-40"
         >
           <ChevronLeft size={16} />
@@ -44,6 +46,8 @@ export function Pagination({ page, pages, total, pageSize, onChange }: Props) {
         <button
           onClick={() => onChange(page + 1)}
           disabled={page === pages}
+          title="Page suivante"
+          aria-label="Page suivante"
           className="btn-icon disabled:opacity-40"
         >
           <ChevronRight size={16} />

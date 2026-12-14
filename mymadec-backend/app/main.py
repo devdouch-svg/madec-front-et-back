@@ -82,11 +82,20 @@ app.add_exception_handler(Exception, generic_exception_handler)
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(api_router)
 
+class _CachedUploads(StaticFiles):
+    """Lets phones keep pictures for a day instead of asking again each time."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "public, max-age=86400"
+        return response
+
+
 # Uploaded images (products, banners)
 _uploads = Path(settings.UPLOAD_DIR)
 _uploads.mkdir(parents=True, exist_ok=True)
 if _uploads.is_dir():
-    app.mount("/uploads", StaticFiles(directory=str(_uploads)), name="uploads")
+    app.mount("/uploads", _CachedUploads(directory=str(_uploads)), name="uploads")
 
 _static = Path(__file__).resolve().parent / "static"
 _static.mkdir(parents=True, exist_ok=True)

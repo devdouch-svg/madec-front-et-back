@@ -114,11 +114,11 @@ class TestChangePassword:
                         headers=auth(admin_token))
         assert r.status_code == 200
 
-    def test_wrong_current_password_401(self, client, admin_token):
+    def test_wrong_current_password_400(self, client, admin_token):
         r = client.post("/api/v1/auth/change-password",
                         json={"current_password": "WrongPass1!", "new_password": "NewPass999!"},
                         headers=auth(admin_token))
-        assert r.status_code == 401
+        assert r.status_code == 400
 
     def test_no_uppercase_422(self, client, admin_token):
         r = client.post("/api/v1/auth/change-password",

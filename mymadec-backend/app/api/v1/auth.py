@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db
-from app.core.exceptions import UnauthorizedException
+from app.core.exceptions import BadRequestException, UnauthorizedException
 from app.core.permissions import require_human_user
 from app.core.security import hash_password, verify_password
 from app.core.rate_limits import (
@@ -88,7 +88,8 @@ def change_password(
 ):
     """Logged-in user changes their own password."""
     if not verify_password(change_data.current_password, current_user.hashed_password):
-        raise UnauthorizedException("Current password is incorrect")
+        # 400, not 401: the session is fine, clients must not treat this as expired.
+        raise BadRequestException("Current password is incorrect")
     current_user.hashed_password = hash_password(change_data.new_password)
     db.commit()
     sessions.revoke_user_sessions(db, current_user.id, keep=current_user.session_id)

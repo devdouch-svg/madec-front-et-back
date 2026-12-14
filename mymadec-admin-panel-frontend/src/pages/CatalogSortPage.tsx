@@ -101,7 +101,7 @@ export function CatalogSortPage() {
   if (lc) return <PageLoader />;
 
   return (
-    <div className="page-content max-w-[1400px] space-y-6">
+    <div className="page-content w-full space-y-6">
       <PageHeader
         title="Ordre du catalogue"
         subtitle={

@@ -280,7 +280,9 @@ function EditUserModal({ user: initialUser, open, onClose }: { user: User | null
 
   if (!user) return null;
 
-  const title = isAdmin ? `Modifier — ${user.email}` : `Fiche utilisateur — ${user.email}`;
+  // Some ERP accounts have no email: never title the dialog "null".
+  const who = [user.first_name, user.last_name].filter(Boolean).join(" ") || user.email || user.user_login || user.matricule || `#${user.id}`;
+  const title = isAdmin ? `Modifier — ${who}` : `Fiche utilisateur — ${who}`;
 
   return (
     <Modal open={open} onClose={onClose} title={title} size="lg">
@@ -412,6 +414,7 @@ function EditUserModal({ user: initialUser, open, onClose }: { user: User | null
             <div><p className="label">Email</p><p>{user.email}</p></div>
             <div><p className="label">Téléphone</p><p>{user.phone ?? "—"}</p></div>
             <div><p className="label">Matricule</p><p className="font-mono">{user.matricule ?? "—"}</p></div>
+            <div><p className="label">Login</p><p className="font-mono">{user.user_login ?? "—"}</p></div>
             <div><p className="label">Rôle</p><span className="badge bg-madec-tint text-madec-text">{user.role}</span></div>
             <div><p className="label">Société</p><p>{user.societe ?? "—"}</p></div>
             <div><p className="label">Agence</p><p>{user.agence ?? "—"}</p></div>
@@ -551,7 +554,7 @@ export function UsersPage() {
   if (isLoading && !data) return <PageLoader />;
 
   return (
-    <div className="page-content max-w-7xl space-y-4">
+    <div className="page-content w-full space-y-4">
       <PageHeader
         title="Utilisateurs"
         actions={
@@ -623,7 +626,7 @@ export function UsersPage() {
         <div className="relative flex-1 min-w-48">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-madec-muted" />
           <input
-            className="input pl-9" placeholder="Nom, email..."
+            className="input pl-9" placeholder="Nom, email, login, matricule..."
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           />
@@ -664,7 +667,11 @@ export function UsersPage() {
                   <p className="font-medium text-madec-text">{u.first_name} {u.last_name}</p>
                   <p className="text-xs text-madec-muted">{u.email}</p>
                   {u.societe && <p className="text-xs text-madec-muted/80">{u.societe}{u.agence ? ` · ${u.agence}` : ""}</p>}
-                  {u.matricule && <p className="text-xs font-mono text-madec-muted/80">{u.matricule}</p>}
+                  {(u.user_login || u.matricule) && (
+                    <p className="text-xs font-mono text-madec-muted/80">
+                      {[u.user_login && `Login : ${u.user_login}`, u.matricule].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
                 </td>
                 <td><span className="badge bg-madec-tint text-madec-text">{u.role}</span></td>
                 <td className="text-madec-secondary">{paymentModeLabel(u.payment_mode)}</td>

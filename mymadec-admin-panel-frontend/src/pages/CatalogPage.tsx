@@ -97,7 +97,7 @@ export function CatalogPage() {
   if (lg || ls || lv || lc) return <PageLoader />;
 
   return (
-    <div className="page-content max-w-7xl space-y-6">
+    <div className="page-content w-full space-y-6">
       <PageHeader
         title="Référentiels"
         subtitle={staffPageScope("catalog", role) ?? "Gammes, catégories mobile, sociétés, agences et villes"}

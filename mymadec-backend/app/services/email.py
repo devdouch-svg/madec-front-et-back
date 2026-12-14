@@ -261,35 +261,30 @@ def send_order_status_email(
     *,
     ready: bool = False,
 ) -> bool:
-    login_url = f"{settings.frontend_base_url}/login"
     if ready:
         subject = f"My Madec — Commande {order_code} prête à récupérer"
         plain = (
             f"Bonjour {full_name},\n\n"
             f"Votre commande {order_code} est prête.\n"
-            f"Présentez-vous pour la récupérer ou procédez au paiement par carte.\n\n"
-            f"Connexion : {login_url}"
+            f"Présentez-vous pour la récupérer ou procédez au paiement par carte."
         )
         body = f"""
         <h2 style="margin:0 0 12px;font-size:20px;color:#0f172a;">Commande prête à récupérer</h2>
         <p>Bonjour {escape(full_name)},</p>
         <p>Votre commande <strong>{escape(order_code)}</strong> est prête.</p>
         <p>Présentez-vous pour la récupérer ou procédez au paiement par carte.</p>
-        {_button(login_url, "Voir ma commande")}
         """
     else:
         subject = f"My Madec — Commande {order_code} : {status_label}"
         plain = (
             f"Bonjour {full_name},\n\n"
-            f"Le statut de votre commande {order_code} a été mis à jour : {status_label}.\n\n"
-            f"Connexion : {login_url}"
+            f"Le statut de votre commande {order_code} a été mis à jour : {status_label}."
         )
         body = f"""
         <h2 style="margin:0 0 12px;font-size:20px;color:#0f172a;">Mise à jour de commande</h2>
         <p>Bonjour {escape(full_name)},</p>
         <p>Le statut de votre commande <strong>{escape(order_code)}</strong> est maintenant :
            <strong>{escape(status_label)}</strong>.</p>
-        {_button(login_url, "Voir ma commande")}
         """
     return send_email(
         to, subject, _wrap_html("Mise à jour de commande", body), plain=plain,

@@ -676,7 +676,7 @@ export function DashboardPage() {
   if (isLoading) return <PageLoader />;
   if (isError || !data) {
     return (
-      <div className="page-content max-w-7xl">
+      <div className="page-content w-full">
         <PageHeader title="Tableau de bord" subtitle="Vue d'ensemble" />
         <ErrorState onRetry={() => refetch()} />
       </div>
@@ -696,7 +696,7 @@ export function DashboardPage() {
       : baseMeta;
 
   return (
-    <div className="page-content max-w-7xl">
+    <div className="page-content w-full">
       <PageHeader
         title={`Bonjour, ${firstName}`}
         subtitle={subtitle}

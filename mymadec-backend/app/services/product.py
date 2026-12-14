@@ -113,13 +113,12 @@ def list_products(
     elif is_liquidation is False:
         q = q.filter(Product.is_liquidation == False)  # noqa: E712
     if search:
-        from app.core.strings import ilike_pattern
-        like = ilike_pattern(search)
+        from app.core.strings import accent_insensitive_like
         q = q.filter(
             or_(
-                Product.name.ilike(like),
-                Product.product_code.ilike(like),
-                Product.description.ilike(like),
+                accent_insensitive_like(Product.name, search),
+                accent_insensitive_like(Product.product_code, search),
+                accent_insensitive_like(Product.description, search),
             )
         )
     total = q.count()
