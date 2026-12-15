@@ -40,6 +40,14 @@ class UserCreate(BaseModel):
     ville: Optional[str] = None
     langue: str = "fr"
 
+    @field_validator("user_login", "matricule", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value):
+        """A blank login/matricule means 'not provided' (never store '')."""
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
 
 class UserUpdate(BaseModel):
     first_name: Optional[str] = None
@@ -51,6 +59,14 @@ class UserUpdate(BaseModel):
     societe: Optional[str] = None
     agence: Optional[str] = None
     ville: Optional[str] = None
+
+    @field_validator("user_login", "matricule", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value):
+        """A blank login/matricule means 'not provided' (never store '')."""
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
 
 
 class UserResponse(BaseModel):

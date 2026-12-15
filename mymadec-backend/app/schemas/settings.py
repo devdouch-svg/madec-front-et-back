@@ -24,3 +24,25 @@ class DefaultPlafondResponse(BaseModel):
 
 class DefaultPlafondUpdate(BaseModel):
     plafond_mensuel: Optional[float] = Field(None, ge=0)
+
+
+class AppUpdateResponse(BaseModel):
+    """What the mobile app checks at startup. 0.0.0 = no update requested."""
+
+    min_version: str = "0.0.0"
+    latest_version: str = "0.0.0"
+    force_update: bool = False
+    message_fr: str = ""
+    message_ar: str = ""
+    play_store_url: str = ""
+    app_store_url: str = ""
+
+
+class AppUpdateUpdate(BaseModel):
+    min_version: Optional[str] = Field(None, pattern=r"^\d+(\.\d+){0,2}$")
+    latest_version: Optional[str] = Field(None, pattern=r"^\d+(\.\d+){0,2}$")
+    force_update: Optional[bool] = None
+    message_fr: Optional[str] = Field(None, max_length=250)
+    message_ar: Optional[str] = Field(None, max_length=250)
+    play_store_url: Optional[str] = Field(None, max_length=250, pattern=r"^(https?://\S+)?$")
+    app_store_url: Optional[str] = Field(None, max_length=250, pattern=r"^(https?://\S+)?$")

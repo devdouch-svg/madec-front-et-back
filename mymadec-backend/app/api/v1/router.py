@@ -4,8 +4,10 @@ from app.api.v1 import (
     auth,
     annuaire,
     banners,
+    cards,
     catalog,
     dashboard,
+    mobile,
     notifications,
     orders,
     payment_methods,
@@ -29,3 +31,5 @@ api_router.include_router(settings.router)
 api_router.include_router(notifications.router)
 api_router.include_router(banners.router)
 api_router.include_router(dashboard.router)
+api_router.include_router(cards.router)
+api_router.include_router(mobile.router)

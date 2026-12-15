@@ -13,6 +13,17 @@ from app.models.app_setting import AppSetting
 # ── Setting keys ──────────────────────────────────────────────────────────────
 KEY_CASH_FEE_RATE = "cash_fee_rate"
 KEY_DEFAULT_PLAFOND = "default_plafond_mensuel"
+KEY_APP_UPDATE = "app_update_"  # prefix: app_update_min_version, ...
+
+APP_UPDATE_DEFAULTS: dict[str, str] = {
+    "min_version": "0.0.0",
+    "latest_version": "0.0.0",
+    "force_update": "false",
+    "message_fr": "",
+    "message_ar": "",
+    "play_store_url": "",
+    "app_store_url": "",
+}
 
 
 def _get_raw(db: Session, key: str) -> str | None:
@@ -65,3 +76,25 @@ def set_default_plafond(db: Session, plafond: float | None) -> float | None:
         raise ValueError("Le plafond par défaut doit être >= 0")
     _set_raw(db, KEY_DEFAULT_PLAFOND, str(plafond))
     return plafond
+
+
+# ── Mobile app update policy (read by the app at startup, no login) ───────────
+
+def get_app_update(db: Session) -> dict:
+    """Defaults (0.0.0 = no update asked) until an admin sets real versions."""
+    out: dict = {}
+    for name, default in APP_UPDATE_DEFAULTS.items():
+        raw = _get_raw(db, KEY_APP_UPDATE + name)
+        value = default if raw is None else raw
+        out[name] = (value.strip().lower() == "true") if name == "force_update" else value
+    return out
+
+
+def set_app_update(db: Session, changes: dict) -> dict:
+    for name, value in changes.items():
+        if name not in APP_UPDATE_DEFAULTS or value is None:
+            continue
+        text = ("true" if value else "false") if name == "force_update" else str(value).strip()
+        _set_raw(db, KEY_APP_UPDATE + name, text)
+    return get_app_update(db)
+

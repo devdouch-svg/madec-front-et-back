@@ -226,13 +226,13 @@ def send_admin_password_reset_email(to: str, full_name: str, password: str) -> b
 
 
 def send_password_reset_email(to: str, full_name: str, reset_token: str) -> bool:
-    # Mobile deep link — opens the app reset screen (not the admin web panel).
-    reset_url = settings.mobile_password_reset_url(reset_token)
+    # https page that opens the mobile app reset screen (Gmail blocks mymadec:// links).
+    reset_url = settings.password_reset_email_url(reset_token)
     plain = (
         f"Bonjour {full_name},\n\n"
         f"Voici votre code de réinitialisation My Madec :\n\n"
         f"  {reset_token}\n\n"
-        f"Ou ouvrez ce lien dans l'application : {reset_url}\n\n"
+        f"Ou ouvrez ce lien sur votre téléphone : {reset_url}\n\n"
         f"Ce code est valable {settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES} minutes.\n"
         f"Si vous n'êtes pas à l'origine de cette demande, ignorez cet email."
     )

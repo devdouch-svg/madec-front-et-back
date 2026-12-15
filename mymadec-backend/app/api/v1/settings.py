@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user, get_db, require_admin
 from app.core.permissions import require_human_user
 from app.schemas.settings import (
+    AppUpdateResponse,
+    AppUpdateUpdate,
     CashFeeRateResponse,
     CashFeeRateUpdate,
     DefaultPlafondResponse,
@@ -51,3 +53,14 @@ def update_default_plafond(
         from app.core.exceptions import BadRequestException
         raise BadRequestException(str(exc)) from exc
     return DefaultPlafondResponse(plafond_mensuel=value)
+
+
+@router.put("/app-update", response_model=AppUpdateResponse)
+def update_app_update(
+    body: AppUpdateUpdate,
+    db: Session = Depends(get_db),
+    _=Depends(require_admin),
+):
+    """Set the versions / message the mobile app checks (see GET /mobile/app-update)."""
+    return AppUpdateResponse(**app_settings.set_app_update(db, body.model_dump(exclude_unset=True)))
+

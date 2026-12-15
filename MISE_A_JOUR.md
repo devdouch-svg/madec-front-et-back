@@ -97,3 +97,23 @@ Sans `--login`, seuls les contrôles sans connexion sont faits.
 
 1. Backend (+ migration) → 2. ETL (voir `MADEC-ETL/MISE_A_JOUR.md`) → 3. nouvelle version de l'app mobile.
 L'ETL envoie `USER_LOGIN` : le backend doit être migré **avant**.
+
+## 7. Ajouts de la mise à jour suivante (cartes, mise à jour de l'app, e-mail de réinitialisation)
+
+| Nouveauté | À faire |
+|-----------|---------|
+| Table `saved_cards` + routes `/cards` (migration `015_saved_cards`) | rien : `alembic upgrade head` tourne seul au démarrage. Seuls le libellé, la marque et les **4 derniers chiffres** sont stockés |
+| `GET /api/v1/mobile/app-update` (public) et `PUT /api/v1/settings/app-update` (admin) | par défaut `0.0.0` = aucune mise à jour demandée. Pour en demander une : `PUT` avec `latest_version`, `min_version`, `force_update`, `play_store_url` |
+| E-mail « mot de passe oublié » | le bouton ouvre une page https (`/api/v1/mobile/open-reset`) qui lance l'application (`mymadec://`), car Gmail bloque les liens `mymadec://` |
+
+### SMTP (adresse expéditeur de tous les e-mails)
+
+L'expéditeur est `SMTP_USER`. Le fichier `.env` du serveur est **réécrit à chaque déploiement** à partir des
+*GitHub Secrets* : modifier le `.env` à la main ne sert à rien. Changer les secrets `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_USER`, `SMTP_PASSWORD`, puis relancer le déploiement du backend.
+
+* `SMTP_TLS=true` = STARTTLS (port 587). Pour du SSL direct (port 465 ou 10843) il faut **`SMTP_TLS=false`**.
+* Tester avant : `python scripts/test_smtp.py --host mail.madec.ma --port 465 --user mymadec@madec.ma`
+  (demande le mot de passe au clavier, n'envoie rien). À lancer sur le serveur si le port n'est ouvert que pour lui.
+* Après changement : `docker compose -f docker-compose.prod.yml up -d --force-recreate api`
+  (un simple `restart` ne relit pas le `.env`).

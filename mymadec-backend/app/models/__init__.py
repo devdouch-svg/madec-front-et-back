@@ -17,5 +17,6 @@ from app.models.catalog import (  # noqa: F401
 from app.models.notification import Notification  # noqa: F401
 from app.models.order import Order, OrderLine, OrderStatusHistory  # noqa: F401
 from app.models.product import Product  # noqa: F401
+from app.models.saved_card import SavedCard  # noqa: F401
 from app.models.sync_log import SyncLog  # noqa: F401
 from app.models.user import PasswordResetToken, ServiceToken, User  # noqa: F401

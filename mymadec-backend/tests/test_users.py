@@ -1,7 +1,7 @@
 """Tests for user management endpoints and RBAC."""
 from __future__ import annotations
 
-from tests.conftest import auth, make_user
+from tests.conftest import auth, login, make_user
 
 
 class TestGetMe:
@@ -141,3 +141,22 @@ class TestFCMToken:
                        headers=auth(buyer_token))
         # 200 because Pydantic ignores unknown fields by default (extra="ignore")
         assert r.status_code == 200
+
+
+class TestUserLoginEdit:
+    def test_admin_can_change_login_and_user_signs_in_with_it(self, client, db, admin_token, acheteur):
+        r = client.put(f"/api/v1/users/{acheteur.id}", headers=auth(admin_token), json={"user_login": "NOUVEAU.LOGIN"})
+        assert r.status_code == 200 and r.json()["user_login"] == "NOUVEAU.LOGIN"
+        assert login(client, "NOUVEAU.LOGIN")
+
+    def test_blank_login_is_ignored_not_stored(self, client, db, admin_token, acheteur):
+        before = client.get(f"/api/v1/users/{acheteur.id}", headers=auth(admin_token)).json()["user_login"]
+        r = client.put(f"/api/v1/users/{acheteur.id}", headers=auth(admin_token), json={"user_login": "   "})
+        assert r.status_code == 200 and r.json()["user_login"] == before
+
+    def test_login_must_stay_unique(self, client, db, admin_token, acheteur, acheteur2):
+        taken = "LOGIN.PRIS"
+        assert client.put(f"/api/v1/users/{acheteur.id}", headers=auth(admin_token),
+                          json={"user_login": taken}).status_code == 200
+        r = client.put(f"/api/v1/users/{acheteur2.id}", headers=auth(admin_token), json={"user_login": taken})
+        assert r.status_code == 409

@@ -147,6 +147,12 @@ class Settings(BaseSettings):
         origins = self.cors_origins
         return origins[0].rstrip("/") if origins else "http://localhost:3000"
 
+    def password_reset_email_url(self, token: str) -> str:
+        """https page that opens the mobile app (custom schemes are blocked by e-mail apps)."""
+        from urllib.parse import quote
+
+        return f"{self.frontend_base_url}/api/v1/mobile/open-reset?token={quote(token, safe='')}"
+
     def mobile_password_reset_url(self, token: str) -> str:
         base = (self.MOBILE_RESET_DEEP_LINK or "mymadec://reset-password").strip().rstrip("?&")
         sep = "&" if "?" in base else "?"
