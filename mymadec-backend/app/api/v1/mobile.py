@@ -46,18 +46,31 @@ def open_reset_in_app(token: str = Query(..., max_length=200)):
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <title>My Madec — Réinitialisation</title>
 <style>
-body{{font-family:system-ui,sans-serif;background:#f1f5f9;margin:0;padding:24px;color:#0f172a}}
-.card{{max-width:420px;margin:40px auto;background:#fff;border-radius:16px;padding:28px;box-shadow:0 4px 20px #0001}}
-a.btn{{display:block;text-align:center;background:#4f46e5;color:#fff;text-decoration:none;padding:14px;border-radius:10px;font-weight:600;margin:20px 0}}
-code{{display:block;word-break:break-all;background:#f1f5f9;padding:10px;border-radius:8px;font-size:13px}}
-small,a.web{{color:#64748b;font-size:13px}}
+*{{box-sizing:border-box}}
+body{{font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#f8f8f8;margin:0;padding:24px 16px;color:#212121}}
+.card{{max-width:440px;margin:32px auto;background:#fff;border-radius:16px;border:1px solid #e4eff6;overflow:hidden;box-shadow:0 6px 24px rgba(0,87,143,.10)}}
+.head{{background:linear-gradient(135deg,#00578f,#40beee);padding:22px 28px;color:#fff}}
+.head b{{display:block;font-size:19px;font-weight:700}}
+.head span{{display:block;margin-top:4px;font-size:13px;color:#e4eff6}}
+.body{{padding:28px;font-size:15px;line-height:1.6}}
+h2{{margin:0 0 10px;font-size:20px;color:#0f172a}}
+a.btn{{display:block;text-align:center;background:#00578f;color:#fff;text-decoration:none;padding:14px;border-radius:10px;font-weight:600;margin:22px 0}}
+a.btn:active{{background:#004a7a}}
+.hint{{color:#757575;font-size:13px;margin:0 0 8px}}
+code{{display:block;word-break:break-all;background:#e4eff6;color:#00578f;padding:12px 14px;border-radius:8px;font-size:13px}}
+a.web{{color:#00578f;font-size:13px}}
+.foot{{padding:14px 28px 20px;border-top:1px solid #f1f5f9;font-size:12px;color:#979797}}
 </style></head><body><div class="card">
-<h2 style="margin-top:0">Réinitialiser mon mot de passe</h2>
+<div class="head"><b>My Madec</b><span>Plateforme de commande professionnelle</span></div>
+<div class="body">
+<h2>Réinitialisation du mot de passe</h2>
 <p>Appuyez sur le bouton pour continuer dans l'application My Madec.</p>
 <a class="btn" id="open" href="{escape(app_url)}">Ouvrir l'application</a>
-<p><small>Si rien ne s'ouvre, installez l'application puis copiez ce code dans l'écran « Nouveau mot de passe » :</small></p>
+<p class="hint">Si rien ne s'ouvre, installez l'application puis copiez ce code dans l'écran « Nouveau mot de passe » :</p>
 <code>{escape(token)}</code>
-<p style="margin-top:20px"><a class="web" href="{escape(web_url)}">Je suis sur ordinateur : continuer sur le site</a></p>
+<p style="margin:20px 0 0"><a class="web" href="{escape(web_url)}">Je suis sur ordinateur : continuer sur le site</a></p>
+</div>
+<div class="foot">Si vous n'êtes pas à l'origine de cette demande, ignorez cette page.</div>
 </div>
 <script>setTimeout(function(){{window.location.href=document.getElementById('open').href}},400)</script>
 </body></html>"""
