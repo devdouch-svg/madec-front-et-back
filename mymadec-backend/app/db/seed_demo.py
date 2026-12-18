@@ -262,7 +262,7 @@ def seed_demo_data(db: Session) -> None:
     # ── Notifications ─────────────────────────────────────────────────────────
     notifs = [
         (acheteur1.id, "Commande en cours", "Votre commande SMD_000003 est en traitement.", "order_status", False),
-        (acheteur1.id, "Plafond mensuel", "Il vous reste 3 200 € sur votre plafond ce mois.", "general", False),
+        (acheteur1.id, "Plafond mensuel", "Il vous reste 3 200 DH sur votre plafond ce mois.", "general", False),
         (acheteur1.id, "Bienvenue !", "Bienvenue sur My Madec. Explorez le catalogue.", "general", True),
         (acheteur2.id, "Commande signalée", "Une commande nécessite votre attention.", "order_status", False),
         (acheteur2.id, "Promo confitures", "Remise sur la gamme El Baraka ce mois-ci.", "promo", True),
@@ -283,8 +283,8 @@ def seed_demo_data(db: Session) -> None:
     logger.warning("DEMO DATA SEEDED — all accounts use password: %s", DEMO_PASSWORD)
     logger.warning("  admin@mymadec.com          (admin)")
     logger.warning("  gestionnaire@mymadec.test  (gestionnaire)")
-    logger.warning("  acheteur1@mymadec.test     (acheteur — plafond 5000€)")
-    logger.warning("  acheteur2@mymadec.test     (acheteur — plafond 2000€)")
+    logger.warning("  acheteur1@mymadec.test     (acheteur — plafond 5000 DH)")
+    logger.warning("  acheteur2@mymadec.test     (acheteur — plafond 2000 DH)")
     logger.warning("  acheteur3@mymadec.test     (acheteur — plafond illimité)")
     logger.warning("  service@mymadec.test       (service)")
     logger.warning("  inactif@mymadec.test       (inactif — compte désactivé)")
