@@ -21,9 +21,23 @@ def get_user(db: Session, user_id: int) -> User:
     return user
 
 
-def get_user_by_email(db: Session, email: str) -> Optional[User]:
+def get_users_by_email(db: Session, email: str) -> List[User]:
+    """Every account using this address (e-mail is not unique)."""
     normalized = email.strip().lower()
-    return db.query(User).filter(func.lower(User.email) == normalized).first()
+    return db.query(User).filter(func.lower(User.email) == normalized).order_by(User.id).all()
+
+
+def get_user_by_email(db: Session, email: str) -> Optional[User]:
+    """The account an address designates for sign-in, or None if it is ambiguous.
+
+    A shared address is accepted only when exactly one of its accounts is a staff
+    account; the others sign in with their user_login.
+    """
+    users = get_users_by_email(db, email)
+    if len(users) == 1:
+        return users[0]
+    staff = [u for u in users if u.role != "acheteur"]
+    return staff[0] if len(staff) == 1 else None
 
 
 def get_user_by_matricule(db: Session, matricule: str) -> Optional[User]:
@@ -98,9 +112,6 @@ def list_users(
 
 def create_user(db: Session, data: UserCreate) -> tuple[User, str]:
     """Returns (user, plain_password). Plain password is emailed to the user."""
-    if get_user_by_email(db, data.email):
-        raise ConflictException(f"Email {data.email!r} already registered")
-
     _ensure_login_free(db, data.user_login or data.matricule)
 
     from app.services import app_settings

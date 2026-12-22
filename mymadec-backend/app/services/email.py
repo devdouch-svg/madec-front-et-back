@@ -225,11 +225,15 @@ def send_admin_password_reset_email(to: str, full_name: str, password: str) -> b
     )
 
 
-def send_password_reset_email(to: str, full_name: str, reset_token: str) -> bool:
+def send_password_reset_email(
+    to: str, full_name: str, reset_token: str, *, login: str | None = None
+) -> bool:
     # https page that opens the mobile app reset screen (Gmail blocks mymadec:// links).
     reset_url = settings.password_reset_email_url(reset_token)
+    account = f"Compte : {login}\n\n" if login else ""
     plain = (
         f"Bonjour {full_name},\n\n"
+        f"{account}"
         f"Voici votre code de réinitialisation My Madec :\n\n"
         f"  {reset_token}\n\n"
         f"Ou ouvrez ce lien sur votre téléphone : {reset_url}\n\n"
@@ -240,6 +244,7 @@ def send_password_reset_email(to: str, full_name: str, reset_token: str) -> bool
     <h2 style="margin:0 0 12px;font-size:20px;color:#0f172a;">Réinitialisation du mot de passe</h2>
     <p>Bonjour {escape(full_name)},</p>
     <p>Vous avez demandé à réinitialiser votre mot de passe My Madec.</p>
+    {f"<p>Compte : <strong>{escape(login)}</strong></p>" if login else ""}
     {_button(reset_url, "Réinitialiser mon mot de passe")}
     <p>Ou copiez ce code sur la page de réinitialisation :</p>
     <p style="margin:12px 0;padding:12px 16px;background:#f1f5f9;border-radius:8px;font-family:monospace;

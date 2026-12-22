@@ -20,7 +20,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     # Optional: back-office users have an email; ETL-synced (Assabil) users have a
-    # matricule instead. Uniqueness is enforced by a filtered index (email IS NOT NULL).
+    # matricule instead. Not unique: several accounts may share one address (user_login is unique).
     email: Mapped[Optional[str]] = mapped_column(String(255), index=True)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
 

@@ -186,40 +186,46 @@ def _do_sync_users(db: Session, body: SyncUserBulkRequest, operation: str) -> di
 
     for item in body.items:
         try:
-            existing = find_existing(item)
-            if existing and existing.role != "acheteur":
-                # The ETL token must not be able to take over staff accounts.
-                raise ValueError(f"user {existing.id} is a staff account; not modified by sync")
-            if existing:
-                data = item.model_dump()
-                for k, v in data.items():
-                    # Allow explicit False/0 for is_active; skip None for other fields
-                    if v is not None or k == "is_active":
-                        setattr(existing, k, v)
-                if not existing.user_login and (item.user_login or item.matricule):
-                    existing.user_login = item.user_login or item.matricule
-                if existing.user_login:
-                    by_login[existing.user_login.lower()] = existing
+            # Savepoint: a row the database refuses is rolled back alone.
+            with db.begin_nested():
+                existing = find_existing(item)
+                if existing and existing.role != "acheteur":
+                    # The ETL token must not be able to take over staff accounts.
+                    raise ValueError(f"user {existing.id} is a staff account; not modified by sync")
+                if existing:
+                    data = item.model_dump()
+                    for k, v in data.items():
+                        # Allow explicit False/0 for is_active; skip None for other fields
+                        if v is not None or k == "is_active":
+                            setattr(existing, k, v)
+                    if not existing.user_login and (item.user_login or item.matricule):
+                        existing.user_login = item.user_login or item.matricule
+                    if existing.user_login:
+                        by_login[existing.user_login.lower()] = existing
+                    was_update = True
+                else:
+                    from app.services import app_settings
+
+                    plain_pw = generate_password()
+                    payload = item.model_dump()
+                    if not payload.get("user_login") and payload.get("matricule"):
+                        payload["user_login"] = payload["matricule"]
+                    if payload.get("plafond_mensuel") is None and payload.get("role", "acheteur") == "acheteur":
+                        payload["plafond_mensuel"] = app_settings.get_default_plafond(db)
+                    user = User(hashed_password=hash_password(plain_pw), **payload)
+                    db.add(user)
+                    db.flush()
+                    if user.user_login:
+                        by_login[user.user_login.lower()] = user
+                    if user.matricule:
+                        by_matricule.setdefault(user.matricule, []).append(user)
+                    # Welcome email only when the synced user actually has an email.
+                    if user.email:
+                        send_welcome_email(user.email, user.full_name, plain_pw)
+                    was_update = False
+            if was_update:
                 updated += 1
             else:
-                from app.services import app_settings
-
-                plain_pw = generate_password()
-                payload = item.model_dump()
-                if not payload.get("user_login") and payload.get("matricule"):
-                    payload["user_login"] = payload["matricule"]
-                if payload.get("plafond_mensuel") is None and payload.get("role", "acheteur") == "acheteur":
-                    payload["plafond_mensuel"] = app_settings.get_default_plafond(db)
-                user = User(hashed_password=hash_password(plain_pw), **payload)
-                db.add(user)
-                db.flush()
-                if user.user_login:
-                    by_login[user.user_login.lower()] = user
-                if user.matricule:
-                    by_matricule.setdefault(user.matricule, []).append(user)
-                # Welcome email only when the synced user actually has an email.
-                if user.email:
-                    send_welcome_email(user.email, user.full_name, plain_pw)
                 created += 1
         except Exception as exc:
             failed += 1

@@ -68,10 +68,8 @@ def reset_password_request(
     db: Session = Depends(get_db),
     _rl: None = Depends(reset_password_rate_limit),
 ):
-    result = auth_svc.create_reset_token(db, reset_data.email)
-    if result:
-        user, token = result
-        sent = send_password_reset_email(user.email, user.full_name, token)
+    for user, token in auth_svc.create_reset_tokens(db, reset_data.email):
+        sent = send_password_reset_email(user.email, user.full_name, token, login=user.user_login)
         if not sent:
             from app.core.logging import logger
             logger.error("Password reset token created for %s but email was not sent", user.email)

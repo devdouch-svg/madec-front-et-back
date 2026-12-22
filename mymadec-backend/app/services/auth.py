@@ -18,7 +18,7 @@ from app.core.security import (
 from app.core.config import settings
 from app.models.user import PasswordResetToken, User
 from app.services import sessions
-from app.services.user import get_user_by_email, get_user_by_login
+from app.services.user import get_user_by_login, get_users_by_email
 
 
 def authenticate(db: Session, login: str, password: str) -> User:
@@ -61,36 +61,43 @@ def refresh_access_token(db: Session, refresh_token: str) -> dict:
 
 # ── Password reset ────────────────────────────────────────────────────────────
 
+# Upper bound on the e-mails one request can trigger for a shared address.
+MAX_RESET_ACCOUNTS = 10
+
+
 def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def create_reset_token(db: Session, email: str) -> Optional[tuple[User, str]]:
+def create_reset_tokens(db: Session, email: str) -> list[tuple[User, str]]:
     """
-    Create a password-reset token for the given email.
-    Returns (user, plain_token) or None if email not found.
-    We return None (not an error) to avoid user enumeration.
+    Create one password-reset token per active account using this address.
+    Returns [] if the address is unknown (no error, to avoid user enumeration).
     """
-    user = get_user_by_email(db, email)
-    if not user:
-        return None
+    result: list[tuple[User, str]] = []
+    users = [u for u in get_users_by_email(db, email) if u.is_active and u.role != "service"]
+    for user in users[:MAX_RESET_ACCOUNTS]:
+        # Invalidate previous tokens
+        db.query(PasswordResetToken).filter(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used == False,  # noqa: E712
+        ).update({"used": True})
 
-    # Invalidate previous tokens
-    db.query(PasswordResetToken).filter(
-        PasswordResetToken.user_id == user.id,
-        PasswordResetToken.used == False,
-    ).update({"used": True})
-
-    plain = generate_reset_token()
-    token = PasswordResetToken(
-        user_id=user.id,
-        token_hash=_hash_token(plain),
-        expires_at=datetime.now(timezone.utc)
-        + timedelta(minutes=settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES),
-    )
-    db.add(token)
+        plain = generate_reset_token()
+        db.add(PasswordResetToken(
+            user_id=user.id,
+            token_hash=_hash_token(plain),
+            expires_at=datetime.now(timezone.utc)
+            + timedelta(minutes=settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES),
+        ))
+        result.append((user, plain))
     db.commit()
-    return user, plain
+    return result
+
+
+def create_reset_token(db: Session, email: str) -> Optional[tuple[User, str]]:
+    result = create_reset_tokens(db, email)
+    return result[0] if result else None
 
 
 def confirm_reset_token(db: Session, plain_token: str, new_password: str) -> User:
