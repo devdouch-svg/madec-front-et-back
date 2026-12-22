@@ -91,7 +91,7 @@ def change_password(
     current_user.hashed_password = hash_password(change_data.new_password)
     db.commit()
     sessions.revoke_user_sessions(db, current_user.id, keep=current_user.session_id)
-    send_password_changed_email(current_user.email, current_user.full_name)
+    send_password_changed_email(current_user.email, current_user.full_name, role=current_user.role)
     return {"message": "Password changed successfully"}
 
 
@@ -102,5 +102,5 @@ def reset_password_confirm(
     _rl: None = Depends(reset_confirm_rate_limit),
 ):
     user = auth_svc.confirm_reset_token(db, confirm_data.token, confirm_data.new_password)
-    send_password_changed_email(user.email, user.full_name)
+    send_password_changed_email(user.email, user.full_name, role=user.role)
     return {"message": "Password reset successfully"}

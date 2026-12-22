@@ -15,6 +15,8 @@ from app.services import app_settings
 
 router = APIRouter(prefix="/mobile", tags=["mobile"])
 
+APP_LOGIN_LINK = "mymadec://login"
+
 # Reset tokens are url-safe base64; refuse anything else before it reaches a page.
 _TOKEN_RE = re.compile(r"^[A-Za-z0-9_\-]{16,200}$")
 
@@ -40,11 +42,35 @@ def open_reset_in_app(token: str = Query(..., max_length=200)):
         return HTMLResponse("<p>Lien invalide.</p>", status_code=400)
     app_url = settings.mobile_password_reset_url(token)
     web_url = f"{settings.frontend_base_url}/reset-password?token={quote(token, safe='')}"
+    return _landing_page(
+        "Réinitialisation du mot de passe",
+        app_url,
+        f"""<p>Appuyez sur le bouton pour continuer dans l'application My Madec.</p>
+<a class="btn" id="open" href="{escape(app_url)}">Ouvrir l'application</a>
+<p class="hint">Si rien ne s'ouvre, installez l'application puis copiez ce code dans l'écran « Nouveau mot de passe » :</p>
+<code>{escape(token)}</code>
+<p style="margin:20px 0 0"><a class="web" href="{escape(web_url)}">Je suis sur ordinateur : continuer sur le site</a></p>""",
+    )
+
+
+@router.get("/open-app", response_class=HTMLResponse, include_in_schema=False)
+def open_login_in_app():
+    """Landing page of the account e-mails sent to buyers: opens the app sign-in screen."""
+    return _landing_page(
+        "Connexion à My Madec",
+        APP_LOGIN_LINK,
+        f"""<p>Appuyez sur le bouton pour vous connecter dans l'application My Madec.</p>
+<a class="btn" id="open" href="{APP_LOGIN_LINK}">Ouvrir l'application</a>
+<p class="hint">Si rien ne s'ouvre, installez ou mettez à jour l'application, puis ouvrez-la depuis votre téléphone.</p>""",
+    )
+
+
+def _landing_page(title: str, app_url: str, inner_html: str) -> HTMLResponse:
     page = f"""<!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
-<title>My Madec — Réinitialisation</title>
+<title>My Madec — {escape(title)}</title>
 <style>
 *{{box-sizing:border-box}}
 body{{font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#f8f8f8;margin:0;padding:24px 16px;color:#212121}}
@@ -63,12 +89,8 @@ a.web{{color:#00578f;font-size:13px}}
 </style></head><body><div class="card">
 <div class="head"><b>My Madec</b><span>Plateforme de commande professionnelle</span></div>
 <div class="body">
-<h2>Réinitialisation du mot de passe</h2>
-<p>Appuyez sur le bouton pour continuer dans l'application My Madec.</p>
-<a class="btn" id="open" href="{escape(app_url)}">Ouvrir l'application</a>
-<p class="hint">Si rien ne s'ouvre, installez l'application puis copiez ce code dans l'écran « Nouveau mot de passe » :</p>
-<code>{escape(token)}</code>
-<p style="margin:20px 0 0"><a class="web" href="{escape(web_url)}">Je suis sur ordinateur : continuer sur le site</a></p>
+<h2>{escape(title)}</h2>
+{inner_html}
 </div>
 <div class="foot">Si vous n'êtes pas à l'origine de cette demande, ignorez cette page.</div>
 </div>

@@ -126,7 +126,7 @@ def create_user(
 ):
     user, plain_pw = user_svc.create_user(db, body)
     _audit(admin, f"create_user role={user.role}", user.id)
-    send_welcome_email(user.email, user.full_name, plain_pw)
+    send_welcome_email(user.email, user.full_name, plain_pw, role=user.role)
     return user
 
 
@@ -146,7 +146,7 @@ def toggle_user(user_id: int, db: Session = Depends(get_db), admin=Depends(requi
 def reset_user_password(user_id: int, db: Session = Depends(get_db), admin=Depends(require_admin)):
     _audit(admin, "reset_password", user_id)
     user, plain_pw = user_svc.reset_user_password(db, user_id)
-    send_admin_password_reset_email(user.email, user.full_name, plain_pw)
+    send_admin_password_reset_email(user.email, user.full_name, plain_pw, role=user.role)
     return {"message": f"Password reset — new credentials sent to {user.email}"}
 
 
@@ -160,7 +160,7 @@ def set_user_password(
     """Admin manually sets a specific password for a user."""
     _audit(admin, "set_password", user_id)
     user = user_svc.set_user_password(db, user_id, body.new_password)
-    send_password_changed_email(user.email, user.full_name)
+    send_password_changed_email(user.email, user.full_name, role=user.role)
     return {"message": f"Mot de passe mis à jour pour {user.email}"}
 
 

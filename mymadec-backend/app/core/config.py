@@ -153,6 +153,16 @@ class Settings(BaseSettings):
 
         return f"{self.frontend_base_url}/api/v1/mobile/open-reset?token={quote(token, safe='')}"
 
+    def login_link(self, role: str) -> str:
+        """Where the "Se connecter" button of an e-mail goes.
+
+        Buyers use the mobile app (through an https page, because e-mail apps block
+        custom links); staff use the web admin.
+        """
+        if role == "acheteur":
+            return f"{self.frontend_base_url}/api/v1/mobile/open-app"
+        return f"{self.frontend_base_url}/login"
+
     def mobile_password_reset_url(self, token: str) -> str:
         base = (self.MOBILE_RESET_DEEP_LINK or "mymadec://reset-password").strip().rstrip("?&")
         sep = "&" if "?" in base else "?"

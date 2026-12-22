@@ -221,7 +221,7 @@ def _do_sync_users(db: Session, body: SyncUserBulkRequest, operation: str) -> di
                         by_matricule.setdefault(user.matricule, []).append(user)
                     # Welcome email only when the synced user actually has an email.
                     if user.email:
-                        send_welcome_email(user.email, user.full_name, plain_pw)
+                        send_welcome_email(user.email, user.full_name, plain_pw, role=user.role)
                     was_update = False
             if was_update:
                 updated += 1

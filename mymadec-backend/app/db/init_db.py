@@ -74,7 +74,7 @@ def _seed_admin(db: Session) -> None:
     logger.warning("=" * 60)
 
     from app.services.email import send_welcome_email
-    if not send_welcome_email(email, admin.full_name, password):
+    if not send_welcome_email(email, admin.full_name, password, role=admin.role):
         logger.warning(
             "Welcome email not sent — log in with ADMIN_INITIAL_PASSWORD or use 'forgot password'"
         )

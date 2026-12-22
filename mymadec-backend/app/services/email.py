@@ -164,8 +164,8 @@ def send_startup_test_email(to: str) -> bool:
     )
 
 
-def send_welcome_email(to: str, full_name: str, password: str) -> bool:
-    login_url = f"{settings.frontend_base_url}/login"
+def send_welcome_email(to: str, full_name: str, password: str, *, role: str = "acheteur") -> bool:
+    login_url = settings.login_link(role)
     plain = (
         f"Bienvenue sur My Madec, {full_name} !\n\n"
         f"Votre compte a été créé. Vos identifiants :\n"
@@ -192,9 +192,9 @@ def send_welcome_email(to: str, full_name: str, password: str) -> bool:
     )
 
 
-def send_admin_password_reset_email(to: str, full_name: str, password: str) -> bool:
+def send_admin_password_reset_email(to: str, full_name: str, password: str, *, role: str = "acheteur") -> bool:
     """Used when an admin resets a user's password — framed as a reset, not account creation."""
-    login_url = f"{settings.frontend_base_url}/login"
+    login_url = settings.login_link(role)
     plain = (
         f"Bonjour {full_name},\n\n"
         f"Un administrateur a réinitialisé votre mot de passe My Madec.\n\n"
@@ -296,8 +296,8 @@ def send_order_status_email(
     )
 
 
-def send_password_changed_email(to: str, full_name: str) -> bool:
-    login_url = f"{settings.frontend_base_url}/login"
+def send_password_changed_email(to: str, full_name: str, *, role: str = "acheteur") -> bool:
+    login_url = settings.login_link(role)
     plain = (
         f"Bonjour {full_name},\n\n"
         f"Votre mot de passe My Madec a été modifié avec succès.\n\n"
