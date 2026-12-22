@@ -69,14 +69,24 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def create_reset_tokens(db: Session, email: str) -> list[tuple[User, str]]:
+def reset_accounts(db: Session, email: str, user_login: Optional[str] = None) -> list[User]:
+    """Accounts a reset request is about: active users of this address, one if a login is given."""
+    users = [u for u in get_users_by_email(db, email) if u.is_active and u.role != "service"]
+    wanted = (user_login or "").strip().lower()
+    if wanted:
+        users = [u for u in users if (u.user_login or "").lower() == wanted]
+    return users
+
+
+def create_reset_tokens(
+    db: Session, email: str, user_login: Optional[str] = None
+) -> list[tuple[User, str]]:
     """
     Create one password-reset token per active account using this address.
     Returns [] if the address is unknown (no error, to avoid user enumeration).
     """
     result: list[tuple[User, str]] = []
-    users = [u for u in get_users_by_email(db, email) if u.is_active and u.role != "service"]
-    for user in users[:MAX_RESET_ACCOUNTS]:
+    for user in reset_accounts(db, email, user_login)[:MAX_RESET_ACCOUNTS]:
         # Invalidate previous tokens
         db.query(PasswordResetToken).filter(
             PasswordResetToken.user_id == user.id,

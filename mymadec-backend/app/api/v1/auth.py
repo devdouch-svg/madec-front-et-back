@@ -21,6 +21,7 @@ from app.schemas.auth import (
     LoginRequest,
     PasswordResetConfirm,
     PasswordResetRequest,
+    PasswordResetRequestResponse,
     RefreshRequest,
     TokenResponse,
 )
@@ -62,13 +63,22 @@ def refresh(
     return auth_svc.refresh_access_token(db, refresh_data.refresh_token)
 
 
-@router.post("/reset-password/request", response_model=MessageResponse)
+@router.post("/reset-password/request", response_model=PasswordResetRequestResponse)
 def reset_password_request(
     reset_data: PasswordResetRequest,
     db: Session = Depends(get_db),
     _rl: None = Depends(reset_password_rate_limit),
 ):
-    for user, token in auth_svc.create_reset_tokens(db, reset_data.email):
+    if (
+        reset_data.supports_login_prompt
+        and not (reset_data.user_login or "").strip()
+        and len(auth_svc.reset_accounts(db, reset_data.email)) > 1
+    ):
+        return {
+            "message": "Several accounts use this email: enter your login",
+            "requires_login": True,
+        }
+    for user, token in auth_svc.create_reset_tokens(db, reset_data.email, reset_data.user_login):
         sent = send_password_reset_email(user.email, user.full_name, token, login=user.user_login)
         if not sent:
             from app.core.logging import logger

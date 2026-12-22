@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Optional
+
 import re
 
 from pydantic import BaseModel, field_validator
@@ -47,6 +49,10 @@ class RefreshRequest(BaseModel):
 
 class PasswordResetRequest(BaseModel):
     email: AppEmailStr
+    # Narrows a shared address down to one account.
+    user_login: Optional[str] = None
+    # Sent by clients able to ask for the login; others get one e-mail per account.
+    supports_login_prompt: bool = False
 
     model_config = {"str_strip_whitespace": True}
 
@@ -80,3 +86,8 @@ class ChangePasswordRequest(BaseModel):
     @classmethod
     def validate_password(cls, v: str) -> str:
         return _validate_password_strength(v)
+
+
+class PasswordResetRequestResponse(BaseModel):
+    message: str
+    requires_login: bool = False
