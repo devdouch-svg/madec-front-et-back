@@ -337,6 +337,8 @@ def uncategorized_products_csv(db: Session) -> str:
     import csv
     import io
 
+    from app.services.order import _safe_cell
+
     rows = list_uncategorized_products(db)
     buf = io.StringIO()
     writer = csv.writer(buf)
@@ -345,7 +347,7 @@ def uncategorized_products_csv(db: Session) -> str:
         "synced_from_intermediate", "is_active", "base_price",
     ])
     for p in rows:
-        writer.writerow([
+        writer.writerow([_safe_cell(v) for v in [
             p.product_code,
             p.name,
             p.gamme or "",
@@ -354,7 +356,7 @@ def uncategorized_products_csv(db: Session) -> str:
             "oui" if p.synced_from_intermediate else "non",
             "oui" if p.is_active else "non",
             float(p.base_price) if p.base_price is not None else "",
-        ])
+        ]])
     return buf.getvalue()
 
 

@@ -70,7 +70,7 @@ async def add_security_headers(request: Request, call_next):
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     if not settings.DEBUG:
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-        response.headers["Content-Security-Policy"] = "default-src 'self'"
+        response.headers.setdefault("Content-Security-Policy", "default-src 'self'")
     return response
 
 
@@ -238,7 +238,10 @@ def root_landing(request: Request):
 </body>
 </html>
 """
-    return HTMLResponse(content=html)
+    return HTMLResponse(
+        content=html,
+        headers={"Content-Security-Policy": "default-src 'self'; style-src 'unsafe-inline'"},
+    )
 
 
 @app.get("/health", tags=["health"])

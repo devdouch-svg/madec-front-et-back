@@ -96,4 +96,8 @@ a.web{{color:#00578f;font-size:13px}}
 </div>
 <script>setTimeout(function(){{window.location.href=document.getElementById('open').href}},400)</script>
 </body></html>"""
-    return HTMLResponse(page, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+    return HTMLResponse(page, headers={
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+    })

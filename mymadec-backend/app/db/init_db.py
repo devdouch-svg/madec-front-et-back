@@ -17,7 +17,7 @@ def seed_database(db: Session) -> None:
     _seed_admin(db)
     _seed_service_token(db)
     _seed_banners(db)
-    if settings.SEED_DEMO or settings.DEBUG:
+    if settings.SEED_DEMO:
         from app.db.seed_demo import seed_demo_data
         seed_demo_data(db)
     logger.info("Database seeded successfully")
@@ -29,7 +29,7 @@ def _is_dev() -> bool:
 
 def _resolve_admin_password() -> str:
     """Predictable passwords in dev; production uses ADMIN_INITIAL_PASSWORD secret."""
-    if _is_dev() and (settings.SEED_DEMO or settings.DEBUG):
+    if _is_dev() and settings.SEED_DEMO:
         return "Test1234!"
     if settings.ADMIN_INITIAL_PASSWORD:
         return settings.ADMIN_INITIAL_PASSWORD

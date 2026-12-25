@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_db
@@ -28,9 +28,16 @@ from app.schemas.auth import (
 from app.schemas.common import MessageResponse
 from app.services import auth as auth_svc
 from app.services import sessions
+from app.services.user import get_user_by_login
 from app.services.email import send_password_reset_email, send_password_changed_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def _send_reset_email(email: str, name: str, token: str, login: str | None) -> None:
+    if not send_password_reset_email(email, name, token, login=login):
+        from app.core.logging import logger
+        logger.error("Password reset token created for %s but email was not sent", email)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -39,11 +46,17 @@ def login(
     db: Session = Depends(get_db),
     _rl: None = Depends(login_rate_limit),
 ):
-    check_login_failures(login_data.matricule)
+    # Counted per typed identifier and per account, so switching between login,
+    # matricule and e-mail does not give extra attempts.
+    account = get_user_by_login(db, login_data.matricule)
+    throttle_keys = [login_data.matricule] + ([f"account-{account.id}"] if account else [])
+    for key in throttle_keys:
+        check_login_failures(key)
     try:
         user = auth_svc.authenticate(db, login_data.matricule, login_data.password)
     except UnauthorizedException:
-        record_login_failure(login_data.matricule)
+        for key in throttle_keys:
+            record_login_failure(key)
         raise
     return auth_svc.issue_tokens(db, user)
 
@@ -66,6 +79,7 @@ def refresh(
 @router.post("/reset-password/request", response_model=PasswordResetRequestResponse)
 def reset_password_request(
     reset_data: PasswordResetRequest,
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
     _rl: None = Depends(reset_password_rate_limit),
 ):
@@ -79,10 +93,8 @@ def reset_password_request(
             "requires_login": True,
         }
     for user, token in auth_svc.create_reset_tokens(db, reset_data.email, reset_data.user_login):
-        sent = send_password_reset_email(user.email, user.full_name, token, login=user.user_login)
-        if not sent:
-            from app.core.logging import logger
-            logger.error("Password reset token created for %s but email was not sent", user.email)
+        # Sent after the answer: response time must not tell whether the account exists.
+        background.add_task(_send_reset_email, user.email, user.full_name, token, user.user_login)
     # Always return success to prevent user enumeration
     return {"message": "If that email is registered, a reset code has been sent"}
 

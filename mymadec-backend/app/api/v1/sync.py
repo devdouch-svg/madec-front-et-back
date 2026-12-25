@@ -193,7 +193,8 @@ def _do_sync_users(db: Session, body: SyncUserBulkRequest, operation: str) -> di
                     # The ETL token must not be able to take over staff accounts.
                     raise ValueError(f"user {existing.id} is a staff account; not modified by sync")
                 if existing:
-                    data = item.model_dump()
+                    # Only what the ETL sent: defaults must not undo admin settings.
+                    data = item.model_dump(exclude_unset=True)
                     for k, v in data.items():
                         # Allow explicit False/0 for is_active; skip None for other fields
                         if v is not None or k == "is_active":
